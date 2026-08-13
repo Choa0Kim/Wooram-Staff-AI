@@ -39,21 +39,25 @@ public class CustomerPageController {
     @GetMapping("/customer/score/{userId}")
     public String scoreByUserId(@PathVariable String userId, Model model) {
         model.addAttribute("userId", userId);
-        model.addAttribute("score", 690);
+        model.addAttribute("score", scoreFor(userId));
         model.addAttribute("factors", List.of(
                 new ScoreFactor("정기 결제 안정성", 82),
                 new ScoreFactor("통신비 납부 이력", 76),
                 new ScoreFactor("구독 서비스 지속성", 68),
-                new ScoreFactor("학자금 연체 리스크", 42)
+                new ScoreFactor("연체 리스크", 42)
         ));
         return "customer/score";
     }
 
     @GetMapping("/customer/report")
     public String report(Model model) {
-        String customerId = "C001";
-        model.addAttribute("customerName", "김우람");
-        model.addAttribute("customerId", customerId);
+        return reportByCustomerId("C001", model);
+    }
+
+    @GetMapping("/customer/report/{customerId}")
+    public String reportByCustomerId(@PathVariable String customerId, Model model) {
+        model.addAttribute("customerName", customerName(customerId));
+        model.addAttribute("customerId", customerId.toUpperCase());
         model.addAttribute("prediction", aiClient.getPrediction(customerId));
         return "customer/report";
     }
@@ -70,5 +74,21 @@ public class CustomerPageController {
     }
 
     public record ScoreFactor(String name, int value) {
+    }
+
+    private String customerName(String customerId) {
+        return switch (customerId.toUpperCase()) {
+            case "C002" -> "이도윤";
+            case "C003" -> "박서연";
+            default -> "김우람";
+        };
+    }
+
+    private int scoreFor(String userId) {
+        return switch (userId.toUpperCase()) {
+            case "C002" -> 610;
+            case "C003" -> 760;
+            default -> 690;
+        };
     }
 }

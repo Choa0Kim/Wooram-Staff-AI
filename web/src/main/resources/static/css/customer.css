@@ -122,6 +122,30 @@ h2 {
   grid-template-columns: repeat(3, 1fr);
 }
 
+.demo-cases {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.demo-cases a {
+  display: grid;
+  gap: 6px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.demo-cases b {
+  color: var(--brand);
+  font-size: 20px;
+}
+
+.demo-cases span {
+  color: var(--muted);
+}
+
 .feature-card,
 .kpi-grid article,
 .chart-panel,
@@ -370,6 +394,7 @@ h2 {
 
   .nav div,
   .feature-grid,
+  .demo-cases,
   .kpi-grid,
   .score-layout,
   .report-grid,

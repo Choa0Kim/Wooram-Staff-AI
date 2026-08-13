@@ -113,6 +113,11 @@ class DemoPredictionTest(unittest.TestCase):
         self.assertLessEqual(len(result.positive_factors), 3)
         self.assertLessEqual(len(result.negative_factors), 3)
 
+    def test_demo_prediction_varies_by_customer_id(self) -> None:
+        self.assertEqual(build_demo_prediction("C001").credit_grade, "C")
+        self.assertEqual(build_demo_prediction("C002").credit_grade, "D")
+        self.assertEqual(build_demo_prediction("C003").credit_grade, "B")
+
     def test_empty_customer_id_returns_failed_contract(self) -> None:
         result = build_demo_prediction(" ")
         self.assertEqual(result.status, "failed")
