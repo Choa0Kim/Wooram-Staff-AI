@@ -194,6 +194,18 @@ tr.selected {
   background: #f8f1ff;
 }
 
+tbody tr {
+  cursor: pointer;
+}
+
+tbody tr:hover {
+  background: #fbf8ff;
+}
+
+tbody tr.selected:hover {
+  background: #f8f1ff;
+}
+
 td a {
   display: grid;
   gap: 4px;
@@ -220,6 +232,16 @@ td em,
   font-style: normal;
   font-weight: 800;
   font-size: 13px;
+}
+
+.detail-link {
+  display: inline-flex;
+  width: max-content;
+  padding: 7px 10px;
+  border: 1px solid rgba(112, 40, 228, .28);
+  border-radius: 8px;
+  color: var(--violet);
+  font-weight: 800;
 }
 
 .case-detail {

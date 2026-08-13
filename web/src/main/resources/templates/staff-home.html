@@ -53,10 +53,13 @@
               <th>위험도</th>
               <th>담당자</th>
               <th>업데이트</th>
+              <th>상세</th>
             </tr>
           </thead>
           <tbody>
-            <tr th:each="staffCase : ${staffCases}" th:classappend="${staffCase.selected} ? ' selected'">
+            <tr th:each="staffCase : ${staffCases}"
+                th:classappend="${staffCase.selected} ? ' selected'"
+                th:attr="onclick=|location.href='/staff/customers/${staffCase.id}'|">
               <td>
                 <a th:href="@{/staff/customers/{id}(id=${staffCase.id})}">
                   <b th:text="${staffCase.id}">C001</b>
@@ -70,6 +73,9 @@
               <td th:text="${staffCase.riskLevel}">낮음</td>
               <td th:text="${staffCase.owner}">김담당</td>
               <td th:text="${staffCase.updatedAt}">오늘 10:12</td>
+              <td>
+                <a class="detail-link" th:href="@{/staff/customers/{id}(id=${staffCase.id})}">상세 보기</a>
+              </td>
             </tr>
           </tbody>
         </table>
