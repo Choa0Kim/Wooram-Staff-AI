@@ -1,0 +1,11 @@
+.env
+.idea/
+.vscode/
+.gradle/
+**/build/
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+*.py[cod]
+*.log
+data/runtime/
