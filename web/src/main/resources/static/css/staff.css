@@ -39,6 +39,16 @@ body {
   color: var(--muted);
 }
 
+.customer-link {
+  margin-left: auto;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--violet);
+  font-weight: 800;
+  text-decoration: none;
+}
+
 .brand-mark {
   display: grid;
   place-items: center;

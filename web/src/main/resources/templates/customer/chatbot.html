@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wooram Bot</title>
+  <link rel="stylesheet" href="/css/customer.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="/customer">Wooram</a>
+    <div>
+      <a href="/customer/report">리포트</a>
+      <a href="/customer/simulate">시뮬레이션</a>
+      <a href="/">직원 화면</a>
+    </div>
+  </nav>
+
+  <main class="chat">
+    <section class="page-head">
+      <p class="eyebrow">WOORAM BOT</p>
+      <h1 th:text="|${customerName}님의 리포트 상담|">김우람님의 리포트 상담</h1>
+    </section>
+
+    <section class="chat-window">
+      <div class="bot">리포트에서 가장 큰 긍정 요인은 통신비 납부 안정성입니다.</div>
+      <div class="user">등급을 올리려면 무엇부터 해야 하나요?</div>
+      <div class="bot">연체 방지 알림 설정과 정기 지출 정리를 먼저 권장합니다.</div>
+    </section>
+
+    <form class="chat-input">
+      <input type="text" placeholder="질문을 입력하세요" aria-label="질문">
+      <button type="button">전송</button>
+    </form>
+  </main>
+</body>
+</html>

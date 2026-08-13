@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wooram Score</title>
+  <link rel="stylesheet" href="/css/customer.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="/customer">Wooram</a>
+    <div>
+      <a href="/customer/dashboard">대시보드</a>
+      <a href="/customer/report">리포트</a>
+      <a href="/">직원 화면</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="score-layout">
+      <article class="score-card">
+        <span class="eyebrow" th:text="${userId}">C001</span>
+        <div class="score-ring"><strong th:text="${score}">690</strong><span>/ 1000</span></div>
+        <p>비금융 데이터 기반 대안신용 점수입니다.</p>
+      </article>
+
+      <article class="chart-panel">
+        <h1>요인별 기여도</h1>
+        <div class="factor" th:each="factor : ${factors}">
+          <span th:text="${factor.name}">정기 결제 안정성</span>
+          <div><i th:style="|width: ${factor.value}%|"></i></div>
+          <b th:text="${factor.value}">82</b>
+        </div>
+      </article>
+    </section>
+
+    <section class="advice">
+      <h2>개선 제안</h2>
+      <ul>
+        <li>통신비와 공과금 자동이체를 유지해 연체 가능성을 낮추세요.</li>
+        <li>사용하지 않는 구독 서비스를 정리해 정기 지출 변동성을 줄이세요.</li>
+        <li>소액 연체 알림을 설정해 위험 임계치 도달 전에 대응하세요.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

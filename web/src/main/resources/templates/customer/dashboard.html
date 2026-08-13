@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wooram Dashboard</title>
+  <link rel="stylesheet" href="/css/customer.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="/customer">Wooram</a>
+    <div>
+      <a href="/customer/score">신용 점수</a>
+      <a href="/customer/report">리포트</a>
+      <a href="/">직원 화면</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="page-head">
+      <p class="eyebrow">CCI DASHBOARD</p>
+      <h1>대안신용 지표 대시보드</h1>
+    </section>
+
+    <section class="kpi-grid">
+      <article><span>평균 CCI</span><strong th:text="${avgCci}">712</strong></article>
+      <article><span>Thin Filer 비중</span><strong th:text="${thinRate}">38%</strong></article>
+      <article><span>데이터 커버리지</span><strong th:text="${coverageQ}">2025 Q2</strong></article>
+      <article><span>리스크 민감군</span><strong th:text="${riskShare}">21%</strong></article>
+    </section>
+
+    <section class="chart-panel">
+      <h2>CCI 분기 추이</h2>
+      <div class="sparkline" aria-label="CCI trend">
+        <i th:each="point : ${trend}" th:style="|height: ${point - 640}px|"></i>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
