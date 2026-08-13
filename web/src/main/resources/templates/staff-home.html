@@ -26,11 +26,23 @@
       </p>
     </section>
 
+    <section class="case-list" aria-label="심사 고객 목록">
+      <a th:each="staffCase : ${staffCases}"
+         th:href="@{/staff/customers/{id}(id=${staffCase.id})}"
+         th:classappend="${staffCase.selected} ? ' selected'">
+        <span class="case-id" th:text="${staffCase.id}">C001</span>
+        <strong th:text="${staffCase.name}">김우람</strong>
+        <em th:text="${staffCase.status}">정상 검토</em>
+        <p th:text="${staffCase.summary}">통신비와 구독 이력이 안정적인 기본 케이스</p>
+        <b th:text="|${staffCase.creditGrade}등급|">C등급</b>
+      </a>
+    </section>
+
     <section class="panel-grid" aria-label="고객 예측 요약">
       <article class="summary-card">
         <span class="label">고객 ID</span>
         <strong th:text="${customerId}">C001</strong>
-        <p>현재 화면은 FastAPI 예측 API와 연결된 최소 직원 상세 화면입니다.</p>
+        <p>선택한 고객의 예측 결과를 FastAPI 예측 API에서 조회합니다.</p>
       </article>
 
       <article class="summary-card emphasis" th:classappend="${prediction.successful()} ? '' : ' warning'">
@@ -46,7 +58,7 @@
       <article class="summary-card">
         <span class="label">모델 버전</span>
         <strong th:text="${prediction.modelVersion}">xgb-credit-v1</strong>
-        <p>지금은 deterministic demo 응답이며, 실제 XGBoost와 SHAP 연결은 다음 단계입니다.</p>
+        <p>현재는 고객별 deterministic demo이며, 실제 XGBoost와 SHAP 연결은 다음 단계입니다.</p>
       </article>
     </section>
 
@@ -79,6 +91,7 @@
           SHAP은 예측 기여도이며 인과관계나 등급 개선을 보장하지 않습니다.
           AI 결과는 직원 검토 전까지 최종 판단으로 사용하지 않습니다.
         </p>
+        <a th:href="@{/customer/report/{id}(id=${customerId})}">고객 리포트 보기</a>
       </article>
     </section>
   </main>
