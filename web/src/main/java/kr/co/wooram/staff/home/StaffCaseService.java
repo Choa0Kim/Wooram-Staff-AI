@@ -9,11 +9,14 @@ public class StaffCaseService {
 
     private static final List<DemoCustomer> DEMO_CUSTOMERS = List.of(
             new DemoCustomer("C001", "김우람", "정상 검토", "서류 정상", "낮음", "김담당", "오늘 10:12",
-                    "통신비와 구독 이력이 안정적인 기본 케이스"),
+                    "통신비와 구독 이력이 안정적인 기본 케이스",
+                    "대출신청서_C001.pdf", "추출 완료", "없음", List.of(), List.of()),
             new DemoCustomer("C002", "이도윤", "추가 확인", "서류 미비", "높음", "박심사", "오늘 09:40",
-                    "최근 연체와 통신비 지연 납부가 확인된 케이스"),
+                    "최근 연체와 통신비 지연 납부가 확인된 케이스",
+                    "대출신청서_C002.pdf", "확인 필요", "연소득 누락 및 희망 대출금 불일치", List.of("연소득"), List.of("희망 대출금")),
             new DemoCustomer("C003", "박서연", "AI 분석 완료", "서류 정상", "낮음", "최리뷰", "어제 17:05",
-                    "공과금 자동이체와 통신비 납부 안정성이 높은 케이스")
+                    "공과금 자동이체와 통신비 납부 안정성이 높은 케이스",
+                    "대출신청서_C003.pdf", "추출 완료", "없음", List.of(), List.of())
     );
 
     private final AiClient aiClient;
@@ -74,6 +77,11 @@ public class StaffCaseService {
                 customer.owner(),
                 customer.updatedAt(),
                 customer.summary(),
+                customer.documentName(),
+                customer.extractionStatus(),
+                customer.documentIssue(),
+                customer.missingFields(),
+                customer.conflictFields(),
                 prediction.creditGrade(),
                 prediction.confidence(),
                 customer.id().equals(selectedCustomerId)
@@ -88,7 +96,12 @@ public class StaffCaseService {
             String riskLevel,
             String owner,
             String updatedAt,
-            String summary
+            String summary,
+            String documentName,
+            String extractionStatus,
+            String documentIssue,
+            List<String> missingFields,
+            List<String> conflictFields
     ) {
     }
 }

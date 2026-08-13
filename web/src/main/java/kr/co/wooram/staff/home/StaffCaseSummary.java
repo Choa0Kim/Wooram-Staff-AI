@@ -9,6 +9,11 @@ public record StaffCaseSummary(
         String owner,
         String updatedAt,
         String summary,
+        String documentName,
+        String extractionStatus,
+        String documentIssue,
+        java.util.List<String> missingFields,
+        java.util.List<String> conflictFields,
         String creditGrade,
         Double confidence,
         boolean selected

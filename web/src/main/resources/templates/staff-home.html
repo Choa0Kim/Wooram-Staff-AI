@@ -102,6 +102,35 @@
           </article>
         </div>
 
+        <section class="document-panel">
+          <div class="panel-title">
+            <h3>제출 문서</h3>
+            <em th:text="${selectedCase.extractionStatus}">추출 완료</em>
+          </div>
+          <dl>
+            <div>
+              <dt>파일명</dt>
+              <dd th:text="${selectedCase.documentName}">대출신청서_C001.pdf</dd>
+            </div>
+            <div>
+              <dt>검토 이슈</dt>
+              <dd th:text="${selectedCase.documentIssue}">없음</dd>
+            </div>
+          </dl>
+          <div class="field-alerts">
+            <article>
+              <span>누락 필드</span>
+              <p th:if="${selectedCase.missingFields.isEmpty()}">없음</p>
+              <p th:unless="${selectedCase.missingFields.isEmpty()}" th:text="${#strings.listJoin(selectedCase.missingFields, ', ')}">연소득</p>
+            </article>
+            <article>
+              <span>충돌 필드</span>
+              <p th:if="${selectedCase.conflictFields.isEmpty()}">없음</p>
+              <p th:unless="${selectedCase.conflictFields.isEmpty()}" th:text="${#strings.listJoin(selectedCase.conflictFields, ', ')}">희망 대출금</p>
+            </article>
+          </div>
+        </section>
+
         <section class="factor-panel">
           <h3>긍정 기여 요인</h3>
           <ul th:if="${prediction.successful()}">
@@ -130,7 +159,7 @@
 
         <section class="safety-note">
           <h3>Safety & Evidence</h3>
-          <p>SHAP은 예측 기여도이며 인과관계나 등급 개선을 보장하지 않습니다. AI 결과는 직원 검토 전까지 최종 판단으로 사용하지 않습니다.</p>
+          <p>SHAP은 예측 기여도이며 인과관계나 등급 개선을 보장하지 않습니다. 고객 문서는 케이스 단위로만 처리하고 전역 RAG corpus에 저장하지 않습니다.</p>
         </section>
       </aside>
     </section>
