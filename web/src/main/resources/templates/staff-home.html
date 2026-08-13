@@ -11,88 +11,122 @@
     <span class="brand-mark">W</span>
     <div>
       <strong>WooRam Staff AI</strong>
-      <small>근거 중심 직원 심사 워크벤치</small>
+      <small>AI-assisted Credit Review CRM</small>
     </div>
     <a class="customer-link" href="/customer">고객 화면</a>
   </header>
 
   <main>
-    <section class="hero">
-      <p class="eyebrow">EMPLOYEE WORKBENCH</p>
-      <h1>직원 심사를 위한 근거 중심 AI 화면</h1>
-      <p>
-        모델 예측, SHAP 설명, 문서 근거, 규정 검색, 검토 초안을 한 흐름에서 확인하는
-        금융 직원용 업무 화면입니다.
-      </p>
+    <section class="page-title">
+      <div>
+        <p class="eyebrow">STAFF CASE MANAGEMENT</p>
+        <h1>심사 케이스 관리</h1>
+      </div>
+      <div class="action-bar">
+        <input value="C001, C002, C003" aria-label="고객 검색" readonly>
+        <button type="button">상태 필터</button>
+        <button type="button">위험도 필터</button>
+      </div>
     </section>
 
-    <section class="case-list" aria-label="심사 고객 목록">
-      <a th:each="staffCase : ${staffCases}"
-         th:href="@{/staff/customers/{id}(id=${staffCase.id})}"
-         th:classappend="${staffCase.selected} ? ' selected'">
-        <span class="case-id" th:text="${staffCase.id}">C001</span>
-        <strong th:text="${staffCase.name}">김우람</strong>
-        <em th:text="${staffCase.status}">정상 검토</em>
-        <p th:text="${staffCase.summary}">통신비와 구독 이력이 안정적인 기본 케이스</p>
-        <b th:text="|${staffCase.creditGrade}등급|">C등급</b>
-      </a>
+    <section class="kpi-grid" aria-label="심사 현황">
+      <article><span>심사 대기</span><strong th:text="${pendingCount}">3</strong></article>
+      <article><span>서류 미비</span><strong th:text="${missingDocsCount}">1</strong></article>
+      <article><span>고위험</span><strong th:text="${highRiskCount}">1</strong></article>
+      <article><span>검토 완료</span><strong th:text="${completedCount}">1</strong></article>
     </section>
 
-    <section class="panel-grid" aria-label="고객 예측 요약">
-      <article class="summary-card">
-        <span class="label">고객 ID</span>
-        <strong th:text="${customerId}">C001</strong>
-        <p>선택한 고객의 예측 결과를 FastAPI 예측 API에서 조회합니다.</p>
+    <section class="workspace">
+      <article class="case-table" aria-label="고객 심사 목록">
+        <div class="table-head">
+          <h2>고객 목록</h2>
+          <span>Demo cases</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>고객</th>
+              <th>등급</th>
+              <th>신뢰도</th>
+              <th>상태</th>
+              <th>문서</th>
+              <th>위험도</th>
+              <th>담당자</th>
+              <th>업데이트</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="staffCase : ${staffCases}" th:classappend="${staffCase.selected} ? ' selected'">
+              <td>
+                <a th:href="@{/staff/customers/{id}(id=${staffCase.id})}">
+                  <b th:text="${staffCase.id}">C001</b>
+                  <span th:text="${staffCase.name}">김우람</span>
+                </a>
+              </td>
+              <td th:text="|${staffCase.creditGrade}등급|">C등급</td>
+              <td th:text="${#numbers.formatDecimal(staffCase.confidence * 100, 1, 1)} + '%'">68.0%</td>
+              <td><em th:text="${staffCase.reviewStatus}">정상 검토</em></td>
+              <td th:text="${staffCase.documentStatus}">서류 정상</td>
+              <td th:text="${staffCase.riskLevel}">낮음</td>
+              <td th:text="${staffCase.owner}">김담당</td>
+              <td th:text="${staffCase.updatedAt}">오늘 10:12</td>
+            </tr>
+          </tbody>
+        </table>
       </article>
 
-      <article class="summary-card emphasis" th:classappend="${prediction.successful()} ? '' : ' warning'">
-        <span class="label">예측 등급</span>
-        <strong th:text="${prediction.successful()} ? ${prediction.creditGrade} : '확인 필요'">C</strong>
-        <p th:if="${prediction.successful()}">
-          신뢰도
-          <b th:text="${#numbers.formatDecimal(prediction.confidence * 100, 1, 1)} + '%'">68.0%</b>
-        </p>
-        <p th:unless="${prediction.successful()}" th:text="${prediction.errorCode}">AI_SERVICE_UNAVAILABLE</p>
-      </article>
+      <aside class="case-detail" aria-label="선택 고객 상세">
+        <div class="detail-head">
+          <span th:text="${selectedCase.id}">C001</span>
+          <h2 th:text="${selectedCase.name}">김우람</h2>
+          <em th:text="${selectedCase.reviewStatus}">정상 검토</em>
+        </div>
 
-      <article class="summary-card">
-        <span class="label">모델 버전</span>
-        <strong th:text="${prediction.modelVersion}">xgb-credit-v1</strong>
-        <p>현재는 고객별 deterministic demo이며, 실제 XGBoost와 SHAP 연결은 다음 단계입니다.</p>
-      </article>
-    </section>
+        <div class="summary-stack">
+          <article>
+            <span>예측 등급</span>
+            <strong th:text="${prediction.successful()} ? ${prediction.creditGrade} : '확인 필요'">C</strong>
+            <p th:if="${prediction.successful()}" th:text="|신뢰도 ${#numbers.formatDecimal(prediction.confidence * 100, 1, 1)}%|">신뢰도 68.0%</p>
+            <p th:unless="${prediction.successful()}" th:text="${prediction.errorCode}">AI_SERVICE_UNAVAILABLE</p>
+          </article>
+          <article>
+            <span>문서 상태</span>
+            <strong th:text="${selectedCase.documentStatus}">서류 정상</strong>
+            <p th:text="${selectedCase.summary}">통신비와 구독 이력이 안정적인 기본 케이스</p>
+          </article>
+        </div>
 
-    <section class="evidence-grid">
-      <article class="evidence-card">
-        <h2>긍정 기여 요인</h2>
-        <ul th:if="${prediction.successful()}">
-          <li th:each="factor : ${prediction.positiveFactors}">
-            <span th:text="${factor.displayName}">통신비 납부 금액</span>
-            <b th:text="${factor.shapValue}">0.24</b>
-          </li>
-        </ul>
-        <p th:unless="${prediction.successful()}">AI 예측 결과를 가져오면 표시됩니다.</p>
-      </article>
+        <section class="factor-panel">
+          <h3>긍정 기여 요인</h3>
+          <ul th:if="${prediction.successful()}">
+            <li th:each="factor : ${prediction.positiveFactors}">
+              <span th:text="${factor.displayName}">통신비 납부 금액</span>
+              <b th:text="${factor.shapValue}">0.24</b>
+            </li>
+          </ul>
+        </section>
 
-      <article class="evidence-card">
-        <h2>부정 기여 요인</h2>
-        <ul th:if="${prediction.successful()}">
-          <li th:each="factor : ${prediction.negativeFactors}">
-            <span th:text="${factor.displayName}">학자금 연체 횟수</span>
-            <b th:text="${factor.shapValue}">-0.18</b>
-          </li>
-        </ul>
-        <p th:unless="${prediction.successful()}">AI 예측 결과를 가져오면 표시됩니다.</p>
-      </article>
+        <section class="factor-panel">
+          <h3>부정 기여 요인</h3>
+          <ul th:if="${prediction.successful()}">
+            <li th:each="factor : ${prediction.negativeFactors}">
+              <span th:text="${factor.displayName}">학자금 연체 횟수</span>
+              <b th:text="${factor.shapValue}">-0.18</b>
+            </li>
+          </ul>
+        </section>
 
-      <article class="evidence-card safety">
-        <h2>Safety & Evidence</h2>
-        <p>
-          SHAP은 예측 기여도이며 인과관계나 등급 개선을 보장하지 않습니다.
-          AI 결과는 직원 검토 전까지 최종 판단으로 사용하지 않습니다.
-        </p>
-        <a th:href="@{/customer/report/{id}(id=${customerId})}">고객 리포트 보기</a>
-      </article>
+        <section class="review-actions">
+          <a th:href="@{/customer/report/{id}(id=${customerId})}">고객 리포트 보기</a>
+          <button type="button">추가 서류 요청</button>
+          <button type="button">검토 메모 작성</button>
+        </section>
+
+        <section class="safety-note">
+          <h3>Safety & Evidence</h3>
+          <p>SHAP은 예측 기여도이며 인과관계나 등급 개선을 보장하지 않습니다. AI 결과는 직원 검토 전까지 최종 판단으로 사용하지 않습니다.</p>
+        </section>
+      </aside>
     </section>
   </main>
 </body>
