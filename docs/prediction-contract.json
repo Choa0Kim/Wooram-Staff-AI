@@ -55,11 +55,12 @@
   "verification": {
     "passed": [
       "python syntax compilation",
+      "AI contract unit tests",
       "docker-compose config parsing",
       "git diff whitespace check"
     ],
     "blocked": [
-      "AI unit tests are blocked in the local venv by pydantic_core DLL import failure until dependencies are rebuilt or run in Docker/stable Python."
+      "real XGBoost inference and SHAP are blocked until feature order, classes, artifact hash and clean runtime are verified."
     ]
   }
 }

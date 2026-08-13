@@ -81,6 +81,21 @@ docker compose up --build -d
 현재는 초기 scaffold 단계입니다. 모델 추론, SHAP, 문서 추출, RAG,
 전체 Compose 연동은 구현 및 검증이 완료된 뒤에 동작한다고 표시합니다.
 
+## 검증 명령
+
+AI 계약 테스트는 저장소 루트에서 다음 명령으로 실행합니다.
+
+```powershell
+$env:PYTHONPATH='ai'
+.\ai\.venv\Scripts\python.exe -m unittest discover -s ai\tests
+```
+
+Compose 설정 파싱은 다음 명령으로 확인합니다.
+
+```powershell
+docker-compose config --quiet
+```
+
 ## 브랜치 관리 규칙
 
 - `main`: 데모 가능한 안정 상태만 유지합니다.
