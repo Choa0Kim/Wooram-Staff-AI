@@ -1,0 +1,56 @@
+services:
+  web:
+    build: ./web
+    environment:
+      AI_BASE_URL: http://ai:8000
+    ports:
+      - "8080:8080"
+    depends_on:
+      ai:
+        condition: service_healthy
+
+  ai:
+    build: ./ai
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      OLLAMA_URL: http://ollama:11434
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      qdrant:
+        condition: service_started
+      ollama:
+        condition: service_started
+
+  mysql:
+    image: mysql:8.4.6
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-wooram_staff}
+      MYSQL_USER: ${MYSQL_USER:-wooram}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change-me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change-root-me}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-change-root-me}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.1
+    volumes:
+      - qdrant-data:/qdrant/storage
+
+  ollama:
+    image: ollama/ollama:0.11.4
+    volumes:
+      - ollama-data:/root/.ollama
+
+volumes:
+  mysql-data:
+  qdrant-data:
+  ollama-data:

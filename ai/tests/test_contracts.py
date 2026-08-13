@@ -1,0 +1,107 @@
+import unittest
+
+from pydantic import ValidationError
+
+from app.contracts import DocumentField, PredictionResult, ReviewDraft, ShapFactor
+
+
+PROBABILITIES = {
+    "A": 0.02,
+    "B": 0.15,
+    "C": 0.68,
+    "D": 0.10,
+    "E": 0.03,
+    "F": 0.01,
+    "G": 0.01,
+}
+
+
+class PredictionContractTest(unittest.TestCase):
+    def test_success_explains_predicted_class(self) -> None:
+        result = PredictionResult(
+            status="success",
+            model_version="xgb-credit-v1",
+            credit_grade="C",
+            class_probabilities=PROBABILITIES,
+            confidence=0.68,
+            explained_class="C",
+            positive_factors=[
+                ShapFactor(
+                    feature_name="income",
+                    display_name="연소득",
+                    feature_value=42_000_000,
+                    shap_value=0.31,
+                    direction="positive",
+                    actionable=False,
+                )
+            ],
+        )
+        self.assertEqual(result.explained_class, result.credit_grade)
+
+    def test_failure_cannot_be_disguised_as_f_grade(self) -> None:
+        with self.assertRaises(ValidationError):
+            PredictionResult(
+                status="failed",
+                model_version="xgb-credit-v1",
+                credit_grade="F",
+                error_code="MODEL_UNAVAILABLE",
+            )
+
+    def test_failure_requires_error_code(self) -> None:
+        with self.assertRaises(ValidationError):
+            PredictionResult(status="failed", model_version="xgb-credit-v1")
+
+    def test_probabilities_must_sum_to_one(self) -> None:
+        with self.assertRaises(ValidationError):
+            PredictionResult(
+                status="success",
+                model_version="xgb-credit-v1",
+                credit_grade="C",
+                class_probabilities={**PROBABILITIES, "C": 0.5},
+                confidence=0.5,
+                explained_class="C",
+            )
+
+
+class DocumentContractTest(unittest.TestCase):
+    def test_valid_normalized_bbox(self) -> None:
+        field = DocumentField(
+            name="annual_income",
+            value=42_000_000,
+            confidence=0.93,
+            page=1,
+            evidence_text="연소득 42,000,000원",
+            bbox=(110, 220, 430, 260),
+        )
+        self.assertFalse(field.requires_review)
+
+    def test_missing_bbox_requires_review(self) -> None:
+        field = DocumentField(
+            name="loan_purpose",
+            value="운영 자금",
+            confidence=0.55,
+            page=1,
+            evidence_text="대출 목적: 운영 자금",
+        )
+        self.assertTrue(field.requires_review)
+
+    def test_invalid_bbox_is_rejected(self) -> None:
+        with self.assertRaises(ValidationError):
+            DocumentField(
+                name="customer_id",
+                value="C001",
+                confidence=0.8,
+                page=1,
+                evidence_text="고객번호 C001",
+                bbox=(800, 100, 1100, 150),
+            )
+
+
+class ReviewDraftContractTest(unittest.TestCase):
+    def test_status_cannot_be_approved(self) -> None:
+        with self.assertRaises(ValidationError):
+            ReviewDraft(summary="test", status="approved")
+
+
+if __name__ == "__main__":
+    unittest.main()
