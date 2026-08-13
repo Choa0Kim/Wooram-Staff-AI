@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,21 +9,77 @@
 <body>
   <header class="topbar">
     <span class="brand-mark">W</span>
-    <div><strong>WooRam Staff AI</strong><small>Evidence-first workbench</small></div>
+    <div>
+      <strong>WooRam Staff AI</strong>
+      <small>근거 중심 직원 심사 워크벤치</small>
+    </div>
   </header>
+
   <main>
     <section class="hero">
       <p class="eyebrow">EMPLOYEE WORKBENCH</p>
-      <h1>판단은 전문가가,<br>자료 정리는 AI가.</h1>
-      <p>모델 설명, 외부 문서 근거, 규정 인용을 한 화면에서 검토합니다.</p>
+      <h1>직원 심사를 위한 근거 중심 AI 화면</h1>
+      <p>
+        모델 예측, SHAP 설명, 문서 근거, 규정 검색, 검토 초안을 한 흐름에서 확인하는
+        금융 직원용 업무 화면입니다.
+      </p>
     </section>
-    <section class="workflow" aria-label="MVP workflow">
-      <article><b>01</b><h2>고객 분석</h2><p>등급·확률·SHAP 기여도를 구분해 확인</p></article>
-      <article><b>02</b><h2>문서 대조</h2><p>추출값과 원문 Bounding Box를 함께 검토</p></article>
-      <article><b>03</b><h2>근거 검색</h2><p>승인된 문서의 페이지·조항을 인용</p></article>
-      <article><b>04</b><h2>직원 승인</h2><p>AI 초안을 수정·승인하고 이력을 보존</p></article>
+
+    <section class="panel-grid" aria-label="고객 예측 요약">
+      <article class="summary-card">
+        <span class="label">고객 ID</span>
+        <strong th:text="${customerId}">C001</strong>
+        <p>현재 화면은 FastAPI 예측 API와 연결된 최소 직원 상세 화면입니다.</p>
+      </article>
+
+      <article class="summary-card emphasis" th:classappend="${prediction.successful()} ? '' : ' warning'">
+        <span class="label">예측 등급</span>
+        <strong th:text="${prediction.successful()} ? ${prediction.creditGrade} : '확인 필요'">C</strong>
+        <p th:if="${prediction.successful()}">
+          신뢰도
+          <b th:text="${#numbers.formatDecimal(prediction.confidence * 100, 1, 1)} + '%'">68.0%</b>
+        </p>
+        <p th:unless="${prediction.successful()}" th:text="${prediction.errorCode}">AI_SERVICE_UNAVAILABLE</p>
+      </article>
+
+      <article class="summary-card">
+        <span class="label">모델 버전</span>
+        <strong th:text="${prediction.modelVersion}">xgb-credit-v1</strong>
+        <p>지금은 deterministic demo 응답이며, 실제 XGBoost와 SHAP 연결은 다음 단계입니다.</p>
+      </article>
     </section>
-    <aside class="notice">현재 화면은 저장소 골격 확인용입니다. 고객 데이터와 AI 결과는 아직 연결되지 않았습니다.</aside>
+
+    <section class="evidence-grid">
+      <article class="evidence-card">
+        <h2>긍정 기여 요인</h2>
+        <ul th:if="${prediction.successful()}">
+          <li th:each="factor : ${prediction.positiveFactors}">
+            <span th:text="${factor.displayName}">통신비 납부 금액</span>
+            <b th:text="${factor.shapValue}">0.24</b>
+          </li>
+        </ul>
+        <p th:unless="${prediction.successful()}">AI 예측 결과를 가져오면 표시됩니다.</p>
+      </article>
+
+      <article class="evidence-card">
+        <h2>부정 기여 요인</h2>
+        <ul th:if="${prediction.successful()}">
+          <li th:each="factor : ${prediction.negativeFactors}">
+            <span th:text="${factor.displayName}">학자금 연체 횟수</span>
+            <b th:text="${factor.shapValue}">-0.18</b>
+          </li>
+        </ul>
+        <p th:unless="${prediction.successful()}">AI 예측 결과를 가져오면 표시됩니다.</p>
+      </article>
+
+      <article class="evidence-card safety">
+        <h2>Safety & Evidence</h2>
+        <p>
+          SHAP은 예측 기여도이며 인과관계나 등급 개선을 보장하지 않습니다.
+          AI 결과는 직원 검토 전까지 최종 판단으로 사용하지 않습니다.
+        </p>
+      </article>
+    </section>
   </main>
 </body>
 </html>
