@@ -1,0 +1,65 @@
+{
+  "name": "prediction-result-contract",
+  "status": "in_progress",
+  "updated": "2026-08-13",
+  "endpoint": {
+    "method": "GET",
+    "path": "/v1/customers/{customer_id}/prediction",
+    "implementation": "ai/app/main.py"
+  },
+  "current_implementation": {
+    "mode": "deterministic_demo",
+    "reason": "Legacy XGBoost artifact feature order and clean runtime compatibility are recorded but not yet wired into the canonical implementation repository.",
+    "must_not_claim": [
+      "real model inference works",
+      "SHAP is calculated from the legacy model",
+      "the returned factors are production evidence"
+    ]
+  },
+  "success_schema": {
+    "status": "success",
+    "model_version": "xgb-credit-v1",
+    "credit_grade": "A|B|C|D|E|F|G",
+    "class_probabilities": {
+      "A": "float 0..1",
+      "B": "float 0..1",
+      "C": "float 0..1",
+      "D": "float 0..1",
+      "E": "float 0..1",
+      "F": "float 0..1",
+      "G": "float 0..1"
+    },
+    "confidence": "probability of credit_grade",
+    "explained_class": "same as credit_grade",
+    "positive_factors": "0..3 ShapFactor items with positive shap_value",
+    "negative_factors": "0..3 ShapFactor items with negative shap_value",
+    "error_code": null
+  },
+  "failure_schema": {
+    "status": "failed",
+    "model_version": "xgb-credit-v1",
+    "credit_grade": null,
+    "class_probabilities": null,
+    "confidence": null,
+    "explained_class": null,
+    "positive_factors": [],
+    "negative_factors": [],
+    "error_code": "required string"
+  },
+  "safety_rules": [
+    "Technical failures must never be represented as a real F grade.",
+    "SHAP factors must explain only the predicted class.",
+    "SHAP factors are predictive contributions, not causal claims or guaranteed improvement actions.",
+    "The API must return explicit failed status when prediction cannot run."
+  ],
+  "verification": {
+    "passed": [
+      "python syntax compilation",
+      "docker-compose config parsing",
+      "git diff whitespace check"
+    ],
+    "blocked": [
+      "AI unit tests are blocked in the local venv by pydantic_core DLL import failure until dependencies are rebuilt or run in Docker/stable Python."
+    ]
+  }
+}

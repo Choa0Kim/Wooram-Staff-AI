@@ -3,6 +3,7 @@ import unittest
 from pydantic import ValidationError
 
 from app.contracts import DocumentField, PredictionResult, ReviewDraft, ShapFactor
+from app.prediction import build_demo_prediction
 
 
 PROBABILITIES = {
@@ -101,6 +102,21 @@ class ReviewDraftContractTest(unittest.TestCase):
     def test_status_cannot_be_approved(self) -> None:
         with self.assertRaises(ValidationError):
             ReviewDraft(summary="test", status="approved")
+
+
+class DemoPredictionTest(unittest.TestCase):
+    def test_demo_prediction_matches_contract(self) -> None:
+        result = build_demo_prediction("C001")
+        self.assertEqual(result.status, "success")
+        self.assertEqual(result.credit_grade, "C")
+        self.assertEqual(result.confidence, result.class_probabilities["C"])
+        self.assertLessEqual(len(result.positive_factors), 3)
+        self.assertLessEqual(len(result.negative_factors), 3)
+
+    def test_empty_customer_id_returns_failed_contract(self) -> None:
+        result = build_demo_prediction(" ")
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.error_code, "INVALID_CUSTOMER_ID")
 
 
 if __name__ == "__main__":
