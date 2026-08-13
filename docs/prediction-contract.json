@@ -56,6 +56,7 @@
     "passed": [
       "python syntax compilation",
       "AI contract unit tests",
+      "FastAPI endpoint tests",
       "docker-compose config parsing",
       "git diff whitespace check"
     ],
