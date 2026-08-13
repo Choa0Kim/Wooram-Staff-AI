@@ -92,6 +92,13 @@ h2 {
   line-height: 1.7;
 }
 
+.report-grid ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+
 .primary {
   display: inline-flex;
   margin-top: 28px;

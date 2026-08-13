@@ -1,6 +1,7 @@
 package kr.co.wooram.staff.customer;
 
 import java.util.List;
+import kr.co.wooram.staff.home.AiClient;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -8,6 +9,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 @Controller
 public class CustomerPageController {
+    private final AiClient aiClient;
+
+    public CustomerPageController(AiClient aiClient) {
+        this.aiClient = aiClient;
+    }
+
     @GetMapping("/customer")
     public String customerHome(Model model) {
         model.addAttribute("customerName", "김우람");
@@ -44,9 +51,10 @@ public class CustomerPageController {
 
     @GetMapping("/customer/report")
     public String report(Model model) {
+        String customerId = "C001";
         model.addAttribute("customerName", "김우람");
-        model.addAttribute("grade", "C");
-        model.addAttribute("confidence", "68.0%");
+        model.addAttribute("customerId", customerId);
+        model.addAttribute("prediction", aiClient.getPrediction(customerId));
         return "customer/report";
     }
 
