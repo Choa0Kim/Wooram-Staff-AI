@@ -1,0 +1,139 @@
+# Evidence RAG corpus sources.
+#
+# This file is the committed coordinate list for the corpus. Third-party PDFs
+# under data/rag/official/ are gitignored and never redistributed from this
+# repository; scripts/fetch_corpus.py re-downloads them and verifies sha256
+# against the values below. Documents under data/rag/synthetic/ are authored
+# here and committed normally.
+#
+# `version` for official documents is the publication date, because these
+# documents carry no separate version number and the date is what makes a
+# version-sensitive lookup answerable.
+#
+# `is_approved` governs eligibility for embedding and retrieval, not
+# redistribution. All five official documents have known provenance, a
+# publication date, and a verified download URL, so they are approved for
+# indexing. Their redistribution licence is a separate, unresolved question
+# recorded in `license_note`.
+
+documents:
+  - document_id: official-001
+    title: "(171127) (보도자료) 여신심사 선진화 방안"
+    issuer: 금융위원회
+    source_type: OFFICIAL_PUBLIC
+    version: "2017-11-27"
+    effective_date: "2017-11-27"
+    landing_url: https://www.fsc.go.kr/po010101/72911
+    source_url: https://www.fsc.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=72911&fileTy=ATTACH&fileNo=2
+    file: official/official-001.pdf
+    sha256: cc7833b6c0847b92607761dd7d2f373638187ffede7ed84e543bed3dc342cf09
+    license: KOGL-TYPE-1-TEXT-ONLY
+    license_note: >-
+      fsc.go.kr shows a 공공누리 mark in the footer without a type number,
+      alongside an all-rights-reserved notice. Whether the mark covers
+      attachments is unconfirmed, so the file is not redistributed.
+    retrieved_at: "2026-08-14"
+    is_approved: true
+
+  - document_id: official-002
+    title: "(171127) (별첨) 금융회사 여신심사 선진화 방안"
+    issuer: 금융위원회
+    source_type: OFFICIAL_PUBLIC
+    version: "2017-11-27"
+    effective_date: "2017-11-27"
+    landing_url: https://www.fsc.go.kr/po010101/72911
+    source_url: https://www.fsc.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=72911&fileTy=ATTACH&fileNo=4
+    file: official/official-002.pdf
+    sha256: 8b5ebc4faa6a6bcf29152035baf540f70b9302d4dce16e9362353a9bcd62948b
+    license: KOGL-TYPE-1-TEXT-ONLY
+    license_note: >-
+      Same source and unresolved attachment coverage as official-001.
+    retrieved_at: "2026-08-14"
+    is_approved: true
+
+  - document_id: official-003
+    title: "180130 개인신용평가체계 개선방안 (첨부1)"
+    issuer: 금융위원회
+    source_type: OFFICIAL_PUBLIC
+    version: "2018-01-30"
+    effective_date: "2018-01-30"
+    landing_url: https://www.fsc.go.kr/po010105/73008
+    source_url: https://www.fsc.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=73008&fileTy=ATTACH&fileNo=6
+    file: official/official-003.pdf
+    sha256: cf26690ec9d45730a39f484e433aeac1c6717ce44078c62dd09ea7f5a0b2c5f9
+    license: KOGL-TYPE-1-TEXT-ONLY
+    license_note: >-
+      Same source and unresolved attachment coverage as official-001.
+    retrieved_at: "2026-08-14"
+    is_approved: true
+
+  - document_id: official-004
+    title: "[보도참고] 은행권 「여신(주택담보대출) 심사 선진화 가이드라인」의 차질없는 시행을 위한 준비상황 점검 및 협조 요청"
+    issuer: 금융위원회
+    source_type: OFFICIAL_PUBLIC
+    version: "2016-01-25"
+    effective_date: "2016-01-25"
+    landing_url: https://www.korea.kr/briefing/pressReleaseView.do?newsId=156105877
+    source_url: https://www.korea.kr/common/download.do?fileId=184163272&tblKey=GMN
+    file: official/official-004.pdf
+    sha256: 03664d4af798ad31047bab8c9c76a93cd79e76a2629cd6b8f30017e1a185ab0f
+    license: KOGL-TYPE-1-TEXT-ONLY
+    license_note: >-
+      korea.kr states 공공누리 제1유형 with the condition "'텍스트'에 한하여",
+      which appears to exclude attachments. Not redistributed.
+    retrieved_at: "2026-08-14"
+    is_approved: true
+
+  - document_id: official-005
+    title: "180605 (보도자료) 상호금융권 DSR 도입 및 개인사업자대출 여신심사 가이드라인 시행"
+    issuer: 금융위원회
+    source_type: OFFICIAL_PUBLIC
+    version: "2018-06-04"
+    effective_date: "2018-07-23"
+    landing_url: https://www.korea.kr/briefing/pressReleaseView.do?newsId=156273214
+    source_url: https://www.korea.kr/common/download.do?fileId=185975827&tblKey=GMN
+    file: official/official-005.pdf
+    sha256: 4d15f3132187d92d1905e57489a10f48678342ff4182ad3c0d2b289ff898812f
+    license: KOGL-TYPE-1-TEXT-ONLY
+    license_note: >-
+      Same condition wording as official-004. Effective date is the guideline
+      start date stated in the release, which differs from the release date.
+    retrieved_at: "2026-08-14"
+    is_approved: true
+
+  - document_id: synthetic-001
+    title: 고객 신용심사 검토 가이드
+    issuer: DEMO
+    source_type: SYNTHETIC_INTERNAL
+    version: "1.0"
+    effective_date: "2026-07-01"
+    landing_url: null
+    source_url: null
+    markdown: synthetic/customer-review-guide-v1.md
+    file: synthetic/synthetic-001.pdf
+    sha256: null
+    license: null
+    license_note: >-
+      Authored in this repository for demonstration. Never to be displayed as an
+      actual company policy; every rendered page carries a synthetic-document
+      stamp.
+    retrieved_at: null
+    is_approved: true
+
+  - document_id: synthetic-002
+    title: 고객 제출서류 검증 가이드
+    issuer: DEMO
+    source_type: SYNTHETIC_INTERNAL
+    version: "1.0"
+    effective_date: "2026-07-15"
+    landing_url: null
+    source_url: null
+    markdown: synthetic/document-verification-guide-v1.md
+    file: synthetic/synthetic-002.pdf
+    sha256: null
+    license: null
+    license_note: >-
+      Authored in this repository for demonstration. Same display restriction as
+      synthetic-001.
+    retrieved_at: null
+    is_approved: true

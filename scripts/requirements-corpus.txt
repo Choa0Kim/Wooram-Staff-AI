@@ -1,0 +1,5 @@
+# Corpus tooling only. Deliberately separate from ai/requirements.txt so the
+# FastAPI image does not ship dependencies its runtime does not use yet.
+pypdf==5.1.0
+reportlab==4.2.5
+PyYAML==6.0.2

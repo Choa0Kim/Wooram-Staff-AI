@@ -9,3 +9,10 @@
 *.py[cod]
 *.log
 data/runtime/
+
+# Third-party corpus documents are downloaded, never redistributed. Their
+# licence does not clearly permit republishing the files themselves, so this
+# repository commits only their coordinates: data/rag/sources.yaml records each
+# URL and sha256, and scripts/fetch_corpus.py re-downloads and verifies them.
+# Documents authored here (data/rag/synthetic/) are committed normally.
+data/rag/official/
