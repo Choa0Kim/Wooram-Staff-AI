@@ -1,6 +1,7 @@
 package kr.co.wooram.staff.home;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -45,6 +46,18 @@ public class StaffCaseService {
                 .filter(StaffCaseSummary::selected)
                 .findFirst()
                 .orElseGet(() -> staffCases(DEFAULT_CUSTOMER_ID).get(0));
+    }
+
+    /**
+     * Unlike {@link #selectedCase}, this reports absence instead of falling back
+     * to the default customer. The staff page wants the fallback; an API must
+     * not answer an unknown customer ID with someone else's case.
+     */
+    public Optional<StaffCaseSummary> findCase(String customerId) {
+        String normalizedCustomerId = normalizeCustomerId(customerId);
+        return staffCases(normalizedCustomerId).stream()
+                .filter(summary -> summary.id().equals(normalizedCustomerId))
+                .findFirst();
     }
 
     public StaffDashboardMetrics dashboardMetrics() {
