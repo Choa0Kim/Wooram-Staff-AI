@@ -50,6 +50,22 @@ class ApiContractTest(unittest.TestCase):
                 self.assertEqual(body["credit_grade"], expected_grade)
                 self.assertEqual(body["confidence"], body["class_probabilities"][expected_grade])
 
+    def test_latest_document_extraction_returns_case_scoped_contract(self) -> None:
+        response = self.client.get("/v1/customers/C002/documents/latest/extraction")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["status"], "success")
+        self.assertEqual(body["customer_id"], "C002")
+        self.assertEqual(body["source_scope"], "case_scoped_customer_document")
+        self.assertEqual(body["storage_policy"], "not_added_to_global_rag_corpus")
+        self.assertFalse(body["prompt_injection_risk"])
+        self.assertEqual(len(body["fields"]), 4)
+        self.assertEqual(len(body["comparisons"]), 4)
+        statuses = {comparison["field_name"]: comparison["status"] for comparison in body["comparisons"]}
+        self.assertEqual(statuses["annual_income"], "missing")
+        self.assertEqual(statuses["requested_amount"], "mismatch")
+
 
 if __name__ == "__main__":
     unittest.main()

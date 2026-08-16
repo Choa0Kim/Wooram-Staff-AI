@@ -2,7 +2,8 @@ import unittest
 
 from pydantic import ValidationError
 
-from app.contracts import DocumentField, PredictionResult, ReviewDraft, ShapFactor
+from app.contracts import DocumentExtractionResult, DocumentField, PredictionResult, ReviewDraft, ShapFactor
+from app.documents import build_demo_document_extraction
 from app.prediction import build_demo_prediction
 
 
@@ -68,6 +69,7 @@ class DocumentContractTest(unittest.TestCase):
     def test_valid_normalized_bbox(self) -> None:
         field = DocumentField(
             name="annual_income",
+            display_name="연소득",
             value=42_000_000,
             confidence=0.93,
             page=1,
@@ -79,6 +81,7 @@ class DocumentContractTest(unittest.TestCase):
     def test_missing_bbox_requires_review(self) -> None:
         field = DocumentField(
             name="loan_purpose",
+            display_name="대출 목적",
             value="운영 자금",
             confidence=0.55,
             page=1,
@@ -90,11 +93,27 @@ class DocumentContractTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             DocumentField(
                 name="customer_id",
+                display_name="고객번호",
                 value="C001",
                 confidence=0.8,
                 page=1,
                 evidence_text="고객번호 C001",
                 bbox=(800, 100, 1100, 150),
+            )
+
+    def test_successful_document_extraction_requires_four_fields(self) -> None:
+        result = build_demo_document_extraction("C002")
+        self.assertEqual(result.status, "success")
+        self.assertEqual(len(result.fields), 4)
+        self.assertEqual(len(result.comparisons), 4)
+        self.assertIn("not_indexed_for_rag", result.security_flags)
+
+    def test_document_contract_rejects_incomplete_success(self) -> None:
+        with self.assertRaises(ValidationError):
+            DocumentExtractionResult(
+                status="success",
+                extraction_model_version="doc-extract-demo-v1",
+                document_id="DOC-C001-001",
             )
 
 

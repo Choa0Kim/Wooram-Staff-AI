@@ -80,6 +80,7 @@ class DocumentField(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Literal["customer_id", "annual_income", "requested_amount", "loan_purpose"]
+    display_name: str
     value: str | int | float | None
     confidence: float = Field(ge=0, le=1)
     page: int = Field(ge=1)
@@ -96,6 +97,63 @@ class DocumentField(BaseModel):
         x1, y1, x2, y2 = self.bbox
         if not (0 <= x1 < x2 <= 1000 and 0 <= y1 < y2 <= 1000):
             raise ValueError("bbox must be ordered xyxy coordinates in the 0..1000 range")
+        return self
+
+
+class DocumentComparison(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field_name: Literal["customer_id", "annual_income", "requested_amount", "loan_purpose"]
+    document_value: str | int | float | None
+    system_value: str | int | float | None
+    status: Literal["matched", "mismatch", "missing", "low_confidence", "requires_review"]
+    message: str
+
+
+class DocumentExtractionResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["success", "failed"]
+    document_id: str | None = None
+    document_type: Literal["synthetic_loan_application"] | None = None
+    document_name: str | None = None
+    customer_id: str | None = None
+    extraction_model_version: str
+    source_scope: Literal["case_scoped_customer_document"] | None = None
+    storage_policy: Literal["not_added_to_global_rag_corpus"] | None = None
+    prompt_injection_risk: bool | None = None
+    fields: list[DocumentField] = Field(default_factory=list)
+    comparisons: list[DocumentComparison] = Field(default_factory=list)
+    security_flags: list[str] = Field(default_factory=list)
+    error_code: str | None = None
+
+    @model_validator(mode="after")
+    def validate_result_state(self) -> "DocumentExtractionResult":
+        if self.status == "failed":
+            if self.fields or self.comparisons:
+                raise ValueError("failed extraction must not synthesize document results")
+            if not self.error_code:
+                raise ValueError("failed extraction requires error_code")
+            return self
+
+        required = (
+            self.document_id,
+            self.document_type,
+            self.document_name,
+            self.customer_id,
+            self.source_scope,
+            self.storage_policy,
+            self.prompt_injection_risk,
+        )
+        if any(value is None for value in required):
+            raise ValueError("successful extraction requires document metadata")
+        if len(self.fields) != 4:
+            raise ValueError("successful extraction requires exactly four MVP fields")
+        field_names = {"customer_id", "annual_income", "requested_amount", "loan_purpose"}
+        if {field.name for field in self.fields} != field_names:
+            raise ValueError("document fields must match the four MVP fields")
+        if {comparison.field_name for comparison in self.comparisons} != field_names:
+            raise ValueError("comparisons must cover the four MVP fields")
         return self
 
 

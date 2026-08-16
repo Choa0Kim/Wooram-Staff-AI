@@ -362,6 +362,243 @@ td em,
   margin-top: 10px;
 }
 
+.extraction-result {
+  margin-top: 14px;
+  overflow-x: auto;
+}
+
+.extraction-result table {
+  min-width: 680px;
+  font-size: 13px;
+}
+
+.extraction-result th,
+.extraction-result td {
+  padding: 10px;
+}
+
+.extraction-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.extraction-meta span,
+.document-error {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f5f0ff;
+  color: var(--violet);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.document-review-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.document-preview {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbf8ff;
+}
+
+.evidence-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.evidence-panel-head div {
+  display: grid;
+  gap: 3px;
+}
+
+.evidence-panel-head span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.evidence-panel-head strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.evidence-panel-head em {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: var(--violet-dark);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.paper-page {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #ded5ea;
+  border-radius: 6px;
+  background: linear-gradient(#fff, #fefcff);
+  box-shadow: inset 0 0 0 6px #fff;
+}
+
+.paper-title {
+  position: absolute;
+  left: 9%;
+  top: 6%;
+  color: #4c3b63;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .06em;
+}
+
+.paper-row {
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid #ded5ea;
+  background: #f8f6fb;
+}
+
+.row-customer {
+  top: 12%;
+}
+
+.row-income {
+  top: 24%;
+}
+
+.row-amount {
+  top: 31%;
+}
+
+.row-purpose {
+  top: 38%;
+}
+
+.row-note {
+  top: 49%;
+  height: 96px;
+}
+
+.bbox-marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid rgba(112, 40, 228, .88);
+  border-radius: 4px;
+  background: rgba(112, 40, 228, .13);
+  color: var(--violet-dark);
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+
+.bbox-marker span {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .84);
+  font-size: 10px;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bbox-marker.needs-review {
+  border-color: rgba(180, 83, 9, .82);
+  background: rgba(251, 146, 60, .1);
+}
+
+.bbox-marker.active-field {
+  border-color: #b91c1c;
+  background: rgba(239, 68, 68, .18);
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, .2), 0 10px 24px rgba(185, 28, 28, .16);
+}
+
+.bbox-summary {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.bbox-summary span {
+  position: relative;
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.bbox-summary span::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--violet);
+}
+
+.bbox-summary span:last-child::before {
+  background: var(--warning);
+}
+
+.comparison-table {
+  overflow-x: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.comparison-table tbody tr.active-field {
+  background: #fff7ed;
+}
+
+.comparison-table tbody tr:focus-visible,
+.bbox-marker:focus-visible {
+  outline: 3px solid rgba(112, 40, 228, .28);
+  outline-offset: 2px;
+}
+
+.compare-matched em {
+  color: #15803d;
+}
+
+.compare-mismatch em,
+.compare-missing em {
+  color: #b91c1c;
+}
+
+.compare-low_confidence em,
+.compare-requires_review em {
+  color: #b45309;
+}
+
 .factor-panel h3,
 .safety-note h3 {
   margin-bottom: 10px;
@@ -443,6 +680,7 @@ td em,
   .workspace,
   .summary-stack,
   .field-alerts,
+  .document-review-grid,
   .review-actions {
     grid-template-columns: 1fr;
   }

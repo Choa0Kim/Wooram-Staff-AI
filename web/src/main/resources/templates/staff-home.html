@@ -129,6 +129,79 @@
               <p th:unless="${selectedCase.conflictFields.isEmpty()}" th:text="${#strings.listJoin(selectedCase.conflictFields, ', ')}">희망 대출금</p>
             </article>
           </div>
+          <div class="extraction-result" th:if="${documentExtraction.successful()}">
+            <div class="extraction-meta">
+              <span th:text="${documentExtraction.extractionModelVersion}">doc-extract-demo-v1</span>
+              <span th:text="${documentExtraction.storagePolicy}">not_added_to_global_rag_corpus</span>
+            </div>
+            <div class="document-review-grid">
+              <div class="document-preview" aria-label="문서 원문 미리보기">
+                <div class="evidence-panel-head">
+                  <div>
+                    <span>원문 근거</span>
+                    <strong>문서에서 추출한 위치</strong>
+                  </div>
+                  <em>bbox</em>
+                </div>
+                <div class="paper-page">
+                  <div class="paper-title">LOAN APPLICATION</div>
+                  <div class="paper-row row-customer"></div>
+                  <div class="paper-row row-income"></div>
+                  <div class="paper-row row-amount"></div>
+                  <div class="paper-row row-purpose"></div>
+                  <div class="paper-row row-note"></div>
+                  <button th:each="field : ${documentExtraction.fields}"
+                          th:if="${field.bbox != null}"
+                          type="button"
+                          class="bbox-marker"
+                          th:classappend="${field.requiresReview} ? ' needs-review'"
+                          th:attr="data-field=${field.name}, aria-label=${field.displayName}"
+                          th:style="|left: ${field.bbox[0] / 10.0}%; top: ${field.bbox[1] / 10.0}%; width: ${(field.bbox[2] - field.bbox[0]) / 10.0}%; height: ${(field.bbox[3] - field.bbox[1]) / 10.0}%;|">
+                    <span th:text="${field.displayName}">연소득</span>
+                  </button>
+                </div>
+                <div class="bbox-summary">
+                  <span>박스 있음: 원문 위치 확인 가능</span>
+                  <span>박스 없음: 직원 검토 필요</span>
+                </div>
+              </div>
+              <div class="comparison-table">
+                <div class="evidence-panel-head">
+                  <div>
+                    <span>추출값 비교</span>
+                    <strong>문서 값과 시스템 값 대조</strong>
+                  </div>
+                  <em>review</em>
+                </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Field</th>
+                  <th>Document</th>
+                  <th>System</th>
+                  <th>Status</th>
+                  <th>Evidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="comparison : ${documentExtraction.comparisons}"
+                    th:classappend="| compare-${comparison.status}|"
+                    th:attr="data-field=${comparison.fieldName}"
+                    tabindex="0">
+                  <td th:text="${comparison.fieldName}">annual_income</td>
+                  <td th:text="${comparison.documentValue} ?: '-'">30000000</td>
+                  <td th:text="${comparison.systemValue} ?: '-'">50000000</td>
+                  <td><em th:text="${comparison.status}">mismatch</em></td>
+                  <td th:text="${comparison.message}">문서 값과 시스템 값이 다릅니다.</td>
+                </tr>
+              </tbody>
+            </table>
+              </div>
+            </div>
+          </div>
+          <p class="document-error" th:unless="${documentExtraction.successful()}" th:text="${documentExtraction.errorCode}">
+            AI_DOCUMENT_SERVICE_UNAVAILABLE
+          </p>
         </section>
 
         <section class="factor-panel">
@@ -164,5 +237,38 @@
       </aside>
     </section>
   </main>
+  <script>
+    (() => {
+      const rows = document.querySelectorAll(".comparison-table tbody tr[data-field]");
+      const markers = document.querySelectorAll(".bbox-marker[data-field]");
+
+      const selectField = (fieldName) => {
+        rows.forEach((row) => row.classList.toggle("active-field", row.dataset.field === fieldName));
+        markers.forEach((marker) => marker.classList.toggle("active-field", marker.dataset.field === fieldName));
+      };
+
+      rows.forEach((row) => {
+        row.addEventListener("click", () => selectField(row.dataset.field));
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectField(row.dataset.field);
+          }
+        });
+      });
+
+      markers.forEach((marker) => {
+        marker.addEventListener("click", () => selectField(marker.dataset.field));
+      });
+
+      const reviewRows = document.querySelectorAll(".compare-mismatch[data-field], .compare-missing[data-field], .compare-low_confidence[data-field], .compare-requires_review[data-field]");
+      const markerFields = new Set([...markers].map((marker) => marker.dataset.field));
+      const firstReviewRow = [...reviewRows].find((row) => markerFields.has(row.dataset.field)) || reviewRows[0];
+      const firstRow = firstReviewRow || rows[0];
+      if (firstRow) {
+        selectField(firstRow.dataset.field);
+      }
+    })();
+  </script>
 </body>
 </html>

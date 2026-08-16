@@ -27,6 +27,7 @@ public class HomeController {
 
         model.addAttribute("customerId", normalizedCustomerId);
         model.addAttribute("prediction", aiClient.getPrediction(normalizedCustomerId));
+        model.addAttribute("documentExtraction", aiClient.getLatestDocumentExtraction(normalizedCustomerId));
         model.addAttribute("staffCases", staffCaseService.staffCases(normalizedCustomerId));
         model.addAttribute("selectedCase", staffCaseService.selectedCase(normalizedCustomerId));
         model.addAttribute("pendingCount", metrics.pendingCount());
