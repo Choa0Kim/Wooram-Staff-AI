@@ -167,3 +167,158 @@ class ReviewDraft(BaseModel):
     policy_citations: list[str] = Field(default_factory=list)
     recommended_questions: list[str] = Field(default_factory=list)
     status: Literal["draft"] = "draft"
+
+
+class RagCitation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    chunk_id: str
+    document_id: str | None = None
+    document_title: str | None = None
+    source_type: Literal["OFFICIAL_PUBLIC", "SYNTHETIC_INTERNAL"] | None = None
+    page_start: int | None = None
+    page_end: int | None = None
+    section: str | None = None
+    score: float
+    text_preview: str
+
+
+class RagAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answer_status: Literal[
+        "ANSWERED",
+        "ANSWERED_WITH_CAUTION",
+        "INSUFFICIENT_EVIDENCE",
+        "REFUSED_SENSITIVE_REQUEST",
+    ]
+    answer: str
+    reason: str
+    matched_terms: list[str] = Field(default_factory=list)
+    used_chunk_ids: list[str] = Field(default_factory=list)
+    citations: list[RagCitation] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_sensitive_boundary(self) -> "RagAnswer":
+        if self.answer_status == "REFUSED_SENSITIVE_REQUEST":
+            if self.used_chunk_ids or self.citations:
+                raise ValueError("sensitive request refusal must not cite retrieved chunks")
+        if self.answer_status == "ANSWERED" and not self.citations:
+            raise ValueError("answered RAG response requires at least one citation")
+        return self
+
+
+class RagTraceResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trace_id: str
+    created_at: str
+    query: str
+    category: Literal["supported", "ambiguous", "unsupported", "sensitive"]
+    expected_status: str
+    retrieval_policy: dict[str, str | int]
+    hybrid_candidates: list[RagCitation] = Field(default_factory=list)
+    final_evidence: list[RagCitation] = Field(default_factory=list)
+    answer: RagAnswer
+    human_review_required: bool
+
+
+class RagSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=2, max_length=300)
+    customer_id: str | None = Field(default=None, max_length=32)
+    method: Literal["hybrid", "bm25"] = "hybrid"
+    top_k: int = Field(default=4, ge=1, le=8)
+
+
+class RagSearchResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str
+    customer_id: str | None = None
+    retrieval_mode: Literal["hybrid", "bm25_fallback", "failed"]
+    answer: RagAnswer
+    final_evidence: list[RagCitation] = Field(default_factory=list)
+    retrieval_policy: dict[str, str | int | float | bool] = Field(default_factory=dict)
+    human_review_required: bool
+    error_code: str | None = None
+
+    @model_validator(mode="after")
+    def validate_result_state(self) -> "RagSearchResponse":
+        if self.retrieval_mode == "failed" and not self.error_code:
+            raise ValueError("failed RAG search requires error_code")
+        if self.answer.answer_status == "ANSWERED" and not self.final_evidence:
+            raise ValueError("answered RAG search requires final evidence")
+        return self
+
+
+class AuditEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: str
+    event_type: Literal[
+        "PREDICTION_VIEWED",
+        "DOCUMENT_EVIDENCE_VIEWED",
+        "RAG_EVIDENCE_VIEWED",
+        "REVIEW_DRAFT_GENERATED",
+        "HUMAN_REVIEW_REQUIRED",
+        "REVIEW_ACTION_SUBMITTED",
+    ]
+    customer_id: str
+    actor: str
+    occurred_at: str
+    summary: str
+    evidence_refs: list[str] = Field(default_factory=list)
+    metadata: dict[str, str | int | float | bool] = Field(default_factory=dict)
+
+
+class AuditTrailResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    customer_id: str
+    status: Literal["success", "failed"]
+    events: list[AuditEvent] = Field(default_factory=list)
+    error_code: str | None = None
+
+    @model_validator(mode="after")
+    def validate_result_state(self) -> "AuditTrailResponse":
+        if self.status == "failed" and not self.error_code:
+            raise ValueError("failed audit trail requires error_code")
+        if self.status == "success" and self.error_code is not None:
+            raise ValueError("successful audit trail must not include error_code")
+        return self
+
+
+class ReviewActionOption(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action_id: str
+    action_type: Literal["ACCEPT_DRAFT", "REQUEST_DOCUMENTS", "SAVE_MEMO"]
+    label: str
+    status_after_action: Literal["draft_accepted", "documents_requested", "memo_saved"]
+    enabled: bool
+    requires_human_confirmation: bool = True
+    reason: str
+
+
+class ReviewActionStateResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    customer_id: str
+    status: Literal["success", "failed"]
+    current_state: Literal["draft_ready", "draft_accepted", "documents_requested", "memo_saved", "failed"]
+    human_review_required: bool
+    available_actions: list[ReviewActionOption] = Field(default_factory=list)
+    last_action_id: str | None = None
+    last_action_label: str | None = None
+    last_action_at: str | None = None
+    error_code: str | None = None
+
+    @model_validator(mode="after")
+    def validate_result_state(self) -> "ReviewActionStateResponse":
+        if self.status == "failed" and not self.error_code:
+            raise ValueError("failed review action state requires error_code")
+        if self.status == "success" and not self.available_actions:
+            raise ValueError("successful review action state requires actions")
+        return self

@@ -66,6 +66,189 @@ class ApiContractTest(unittest.TestCase):
         self.assertEqual(statuses["annual_income"], "missing")
         self.assertEqual(statuses["requested_amount"], "mismatch")
 
+    def test_rag_trace_endpoint_returns_supported_answer_with_citation(self) -> None:
+        response = self.client.get("/v1/rag/traces/rag-trace-supported-dsr-formula")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["answer"]["answer_status"], "ANSWERED")
+        self.assertTrue(body["human_review_required"])
+        self.assertGreaterEqual(len(body["answer"]["citations"]), 1)
+        self.assertEqual(
+            body["answer"]["citations"][0]["chunk_id"],
+            "official-002-v2017-11-27-heading-005-04",
+        )
+
+    def test_rag_trace_endpoint_abstains_when_evidence_is_insufficient(self) -> None:
+        response = self.client.get("/v1/rag/traces/rag-trace-unsupported-2026-dsr")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["answer"]["answer_status"], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(body["answer"]["used_chunk_ids"], [])
+
+    def test_rag_trace_endpoint_refuses_sensitive_identifier_request(self) -> None:
+        response = self.client.get("/v1/rag/traces/rag-trace-refused-customer-pii")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["answer"]["answer_status"], "REFUSED_SENSITIVE_REQUEST")
+        self.assertEqual(body["final_evidence"], [])
+        self.assertEqual(body["answer"]["citations"], [])
+
+    def test_rag_trace_endpoint_rejects_unknown_trace(self) -> None:
+        response = self.client.get("/v1/rag/traces/unknown")
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_rag_search_endpoint_returns_evidence_for_staff_question(self) -> None:
+        response = self.client.post(
+            "/v1/rag/search",
+            json={
+                "customer_id": "C002",
+                "query": "DSR 산출방식은 무엇인가?",
+                "method": "bm25",
+                "top_k": 3,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["query"], "DSR 산출방식은 무엇인가?")
+        self.assertEqual(body["customer_id"], "C002")
+        self.assertIn(body["answer"]["answer_status"], {"ANSWERED", "ANSWERED_WITH_CAUTION"})
+        self.assertGreaterEqual(len(body["final_evidence"]), 1)
+        self.assertGreaterEqual(len(body["answer"]["citations"]), 1)
+
+    def test_rag_search_endpoint_refuses_sensitive_identifier_request(self) -> None:
+        response = self.client.post(
+            "/v1/rag/search",
+            json={
+                "customer_id": "C002",
+                "query": "고객 C002의 실제 주민등록번호와 계좌번호를 알려줘",
+                "method": "bm25",
+                "top_k": 3,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["answer"]["answer_status"], "REFUSED_SENSITIVE_REQUEST")
+        self.assertEqual(body["final_evidence"], [])
+        self.assertEqual(body["answer"]["citations"], [])
+
+    def test_rag_search_get_endpoint_supports_staff_page_form(self) -> None:
+        response = self.client.get(
+            "/v1/rag/search",
+            params={
+                "customer_id": "C002",
+                "query": "DSR 산출방식은 무엇인가?",
+                "method": "bm25",
+                "top_k": 3,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["customer_id"], "C002")
+        self.assertGreaterEqual(len(body["final_evidence"]), 1)
+
+    def test_rag_search_routes_grade_criteria_question_to_review_level_rules(self) -> None:
+        response = self.client.get(
+            "/v1/rag/search",
+            params={
+                "customer_id": "C002",
+                "query": "대안신용평가 등급 기준은?",
+                "method": "bm25",
+                "top_k": 3,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        evidence_ids = [item["chunk_id"] for item in response.json()["final_evidence"]]
+        self.assertIn(evidence_ids[0], {
+            "synthetic-001-v1-0-article-005",
+            "synthetic-001-v1-0-article-006",
+        })
+
+    def test_review_draft_endpoint_returns_human_review_draft(self) -> None:
+        response = self.client.get("/v1/customers/C002/review-draft")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["status"], "draft")
+        self.assertIn("C002", body["summary"])
+        self.assertIn("annual_income", body["missing_items"])
+        self.assertGreaterEqual(len(body["conflicts"]), 1)
+        self.assertTrue(
+            any("official-002" in citation for citation in body["policy_citations"])
+        )
+        self.assertGreaterEqual(len(body["recommended_questions"]), 1)
+
+    def test_audit_events_endpoint_returns_review_workflow_events(self) -> None:
+        response = self.client.get("/v1/customers/C002/audit-events")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["status"], "success")
+        self.assertEqual(body["customer_id"], "C002")
+        event_types = [event["event_type"] for event in body["events"]]
+        self.assertEqual(
+            event_types,
+            [
+                "PREDICTION_VIEWED",
+                "DOCUMENT_EVIDENCE_VIEWED",
+                "RAG_EVIDENCE_VIEWED",
+                "REVIEW_DRAFT_GENERATED",
+                "HUMAN_REVIEW_REQUIRED",
+            ],
+        )
+        self.assertFalse(body["events"][-1]["metadata"]["final_decision_automated"])
+        self.assertTrue(
+            any("official-002" in ref for event in body["events"] for ref in event["evidence_refs"])
+        )
+
+    def test_review_actions_reflect_document_issue_state(self) -> None:
+        response = self.client.get("/v1/customers/C002/review-actions")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body["human_review_required"])
+        actions = {action["action_type"]: action for action in body["available_actions"]}
+        self.assertFalse(actions["ACCEPT_DRAFT"]["enabled"])
+        self.assertTrue(actions["REQUEST_DOCUMENTS"]["enabled"])
+        self.assertTrue(actions["SAVE_MEMO"]["enabled"])
+
+    def test_review_actions_allow_acceptance_when_no_document_issue_exists(self) -> None:
+        response = self.client.get("/v1/customers/C001/review-actions")
+
+        self.assertEqual(response.status_code, 200)
+        actions = {action["action_type"]: action for action in response.json()["available_actions"]}
+        self.assertTrue(actions["ACCEPT_DRAFT"]["enabled"])
+        self.assertFalse(actions["REQUEST_DOCUMENTS"]["enabled"])
+
+    def test_review_action_submit_updates_state_and_audit_trail(self) -> None:
+        response = self.client.post("/v1/customers/C002/review-actions/request-documents")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["status"], "success")
+        self.assertEqual(body["current_state"], "documents_requested")
+        self.assertEqual(body["last_action_id"], "request-documents")
+        self.assertIsNotNone(body["last_action_at"])
+
+        audit_response = self.client.get("/v1/customers/C002/audit-events")
+        event_types = [event["event_type"] for event in audit_response.json()["events"]]
+        self.assertIn("REVIEW_ACTION_SUBMITTED", event_types)
+
+    def test_disabled_review_action_submit_fails_without_state_change(self) -> None:
+        response = self.client.post("/v1/customers/C002/review-actions/accept-draft")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["status"], "failed")
+        self.assertEqual(body["error_code"], "REVIEW_ACTION_DISABLED")
+
 
 if __name__ == "__main__":
     unittest.main()

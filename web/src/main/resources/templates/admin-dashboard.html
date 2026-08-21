@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WooRam Admin Console</title>
+  <link rel="stylesheet" href="/css/staff.css">
+</head>
+<body>
+  <aside class="console-sidebar" aria-label="관리자 메뉴">
+    <div class="sidebar-brand">
+      <span class="brand-mark">W</span>
+      <div>
+        <strong>WooRam Admin</strong>
+        <small>MLOps Console</small>
+      </div>
+    </div>
+    <div class="sidebar-user">
+      <strong>운영 관리자</strong>
+      <span>admin-demo-user</span>
+    </div>
+    <nav class="sidebar-nav">
+      <a class="active" href="/admin">운영 대시보드</a>
+      <a href="/staff/customers/C002">직원 워크벤치</a>
+      <a href="/staff/customers/C002/rag">RAG 검증</a>
+      <a href="/customer">고객 화면</a>
+    </nav>
+  </aside>
+
+  <div class="console-shell">
+    <header class="topbar">
+      <div>
+        <strong>관리자 운영 콘솔</strong>
+        <small>모델/RAG/감사 상태 관찰 중심</small>
+      </div>
+      <div class="topbar-search">
+        <input value="deployment actions disabled" aria-label="운영 정책" readonly>
+        <span>read-mostly</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="page-title">
+        <div>
+          <p class="eyebrow">MLOPS GOVERNANCE</p>
+          <h1>운영 현황</h1>
+        </div>
+        <div class="action-bar">
+          <button type="button" disabled>모델 배포</button>
+          <button type="button" disabled>RAG 재색인</button>
+        </div>
+      </section>
+
+      <section class="kpi-grid admin-kpi-grid" aria-label="운영 지표">
+        <article><span>전체 심사 케이스</span><strong th:text="${metrics.pendingCount}">3</strong></article>
+        <article><span>서류 미비</span><strong th:text="${metrics.missingDocsCount}">1</strong></article>
+        <article><span>고위험 케이스</span><strong th:text="${metrics.highRiskCount}">1</strong></article>
+        <article><span>검토 완료</span><strong th:text="${metrics.completedCount}">1</strong></article>
+      </section>
+
+      <section class="admin-grid">
+        <article class="admin-panel">
+          <div class="panel-title">
+            <h2>Model Registry</h2>
+            <em th:text="${modelSummary.status}">monitoring</em>
+          </div>
+          <dl class="ops-list">
+            <div>
+              <dt>model_id</dt>
+              <dd th:text="${modelSummary.modelId}">wooram-credit-baseline</dd>
+            </div>
+            <div>
+              <dt>version</dt>
+              <dd th:text="${modelSummary.version}">demo-contract-v1</dd>
+            </div>
+            <div>
+              <dt>last_validated_at</dt>
+              <dd th:text="${modelSummary.lastValidatedAt}">2026-08-21</dd>
+            </div>
+            <div>
+              <dt>validation</dt>
+              <dd th:text="${modelSummary.validationNote}">contract tests passed</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="admin-panel">
+          <div class="panel-title">
+            <h2>RAG Index Status</h2>
+            <em>approved corpus</em>
+          </div>
+          <dl class="ops-list">
+            <div>
+              <dt>collection</dt>
+              <dd th:text="${ragSummary.collectionName}">wooram_evidence_bge_m3_v1</dd>
+            </div>
+            <div>
+              <dt>embedding_model</dt>
+              <dd th:text="${ragSummary.embeddingModel}">BAAI/bge-m3</dd>
+            </div>
+            <div>
+              <dt>chunk_count</dt>
+              <dd th:text="${ragSummary.chunkCount}">127</dd>
+            </div>
+            <div>
+              <dt>latest_eval</dt>
+              <dd th:text="${ragSummary.latestEval}">Top1 17/19</dd>
+            </div>
+            <div>
+              <dt>change_policy</dt>
+              <dd th:text="${ragSummary.changePolicy}">CI/CD only</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="admin-panel admin-panel-wide">
+          <div class="panel-title">
+            <h2>Prediction & Governance Signals</h2>
+            <em>observability</em>
+          </div>
+          <div class="ops-signal-grid">
+            <article th:each="signal : ${opsSignals}">
+              <span th:text="${signal.category}">category</span>
+              <strong th:text="${signal.name}">signal</strong>
+              <p th:text="${signal.value}">value</p>
+            </article>
+          </div>
+        </article>
+
+        <article class="admin-panel admin-panel-wide">
+          <div class="panel-title">
+            <h2>Customer Operations</h2>
+            <em>deactivation over delete</em>
+          </div>
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>고객</th>
+                <th>상태</th>
+                <th>문서</th>
+                <th>위험도</th>
+                <th>관리 정책</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="staffCase : ${staffCases}">
+                <td>
+                  <a th:href="@{/staff/customers/{id}(id=${staffCase.id})}">
+                    <b th:text="${staffCase.id}">C002</b>
+                    <span th:text="${staffCase.name}">고객</span>
+                  </a>
+                </td>
+                <td th:text="${staffCase.reviewStatus}">추가 확인</td>
+                <td th:text="${staffCase.documentStatus}">서류 미비</td>
+                <td th:text="${staffCase.riskLevel}">높음</td>
+                <td><em>비활성화/상태변경만 허용</em></td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="admin-panel admin-panel-wide">
+          <div class="panel-title">
+            <h2>Recent Audit Events</h2>
+            <em th:text="${auditTrail.successful()} ? 'available' : 'unavailable'">available</em>
+          </div>
+          <ol class="audit-list" th:if="${auditTrail.successful()}">
+            <li th:each="event : ${auditTrail.events}">
+              <div>
+                <strong th:text="${event.eventType}">RAG_EVIDENCE_VIEWED</strong>
+                <span th:text="${event.occurredAt}">2026-08-20T09:02:00Z</span>
+              </div>
+              <p th:text="${event.summary}">감사 이벤트</p>
+              <small th:text="${#strings.listJoin(event.evidenceRefs, ', ')}">official-002</small>
+            </li>
+          </ol>
+          <p class="document-error" th:unless="${auditTrail.successful()}" th:text="${auditTrail.errorCode}">
+            AI_AUDIT_SERVICE_UNAVAILABLE
+          </p>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

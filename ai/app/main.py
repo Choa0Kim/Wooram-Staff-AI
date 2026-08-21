@@ -1,10 +1,23 @@
 from fastapi import FastAPI
+from fastapi import Query
 
+from .audit import build_demo_audit_trail
+from .contracts import AuditTrailResponse
 from .contracts import DocumentExtractionResult
 from .contracts import HealthResponse
 from .contracts import PredictionResult
+from .contracts import RagTraceResponse
+from .contracts import RagSearchRequest
+from .contracts import RagSearchResponse
+from .contracts import ReviewActionStateResponse
+from .contracts import ReviewDraft
 from .documents import build_demo_document_extraction
 from .prediction import build_demo_prediction
+from .rag import answer_rag_question
+from .rag import load_rag_trace
+from .review import build_demo_review_draft
+from .review_actions import build_demo_review_action_state
+from .review_actions import submit_review_action
 # build_demo_prediction: 예측 데이터를 만들어내는 함수
 
 app = FastAPI(
@@ -48,3 +61,78 @@ def get_prediction(customer_id: str) -> PredictionResult:
 )
 def get_latest_document_extraction(customer_id: str) -> DocumentExtractionResult:
     return build_demo_document_extraction(customer_id)
+
+
+@app.get(
+    "/v1/rag/traces/{trace_id}",
+    response_model=RagTraceResponse,
+    tags=["rag"],
+)
+def get_rag_trace(trace_id: str) -> RagTraceResponse:
+    return load_rag_trace(trace_id)
+
+
+@app.post(
+    "/v1/rag/search",
+    response_model=RagSearchResponse,
+    tags=["rag"],
+)
+def search_rag(request: RagSearchRequest) -> RagSearchResponse:
+    return answer_rag_question(request)
+
+
+@app.get(
+    "/v1/rag/search",
+    response_model=RagSearchResponse,
+    tags=["rag"],
+)
+def search_rag_get(
+    query: str = Query(min_length=2, max_length=300),
+    customer_id: str | None = Query(default=None, max_length=32),
+    method: str = Query(default="hybrid", pattern="^(hybrid|bm25)$"),
+    top_k: int = Query(default=4, ge=1, le=8),
+) -> RagSearchResponse:
+    return answer_rag_question(
+        RagSearchRequest(
+            query=query,
+            customer_id=customer_id,
+            method=method,
+            top_k=top_k,
+        )
+    )
+
+
+@app.get(
+    "/v1/customers/{customer_id}/review-draft",
+    response_model=ReviewDraft,
+    tags=["review"],
+)
+def get_review_draft(customer_id: str) -> ReviewDraft:
+    return build_demo_review_draft(customer_id)
+
+
+@app.get(
+    "/v1/customers/{customer_id}/audit-events",
+    response_model=AuditTrailResponse,
+    tags=["audit"],
+)
+def get_audit_events(customer_id: str) -> AuditTrailResponse:
+    return build_demo_audit_trail(customer_id)
+
+
+@app.get(
+    "/v1/customers/{customer_id}/review-actions",
+    response_model=ReviewActionStateResponse,
+    tags=["review"],
+)
+def get_review_actions(customer_id: str) -> ReviewActionStateResponse:
+    return build_demo_review_action_state(customer_id)
+
+
+@app.post(
+    "/v1/customers/{customer_id}/review-actions/{action_id}",
+    response_model=ReviewActionStateResponse,
+    tags=["review"],
+)
+def post_review_action(customer_id: str, action_id: str) -> ReviewActionStateResponse:
+    return submit_review_action(customer_id, action_id)

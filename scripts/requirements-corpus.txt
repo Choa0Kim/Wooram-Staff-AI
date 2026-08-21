@@ -3,3 +3,8 @@
 pypdf==5.1.0
 reportlab==4.2.5
 PyYAML==6.0.2
+transformers==5.15.0
+sentencepiece==0.2.2
+sentence-transformers==5.7.0
+qdrant-client==1.15.1
+networkx==3.4.2

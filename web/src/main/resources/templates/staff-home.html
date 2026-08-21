@@ -7,20 +7,50 @@
   <link rel="stylesheet" href="/css/staff.css">
 </head>
 <body>
-  <header class="topbar">
-    <span class="brand-mark">W</span>
-    <div>
-      <strong>WooRam Staff AI</strong>
-      <small>AI-assisted Credit Review CRM</small>
+  <aside class="console-sidebar" aria-label="직원 업무 메뉴">
+    <div class="sidebar-brand">
+      <span class="brand-mark">W</span>
+      <div>
+        <strong>WooRam Staff AI</strong>
+        <small>심사 콘솔</small>
+      </div>
     </div>
-    <a class="customer-link" href="/customer">고객 화면</a>
-  </header>
+    <div class="sidebar-user">
+      <strong>심사 담당자</strong>
+      <span>staff-demo-user</span>
+    </div>
+    <nav class="sidebar-nav">
+      <a th:classappend="${activeView == 'customers'} ? ' active'"
+         th:href="@{/staff/customers/{id}(id=${customerId})}">심사 고객</a>
+      <a th:classappend="${activeView == 'documents'} ? ' active'"
+         th:href="@{/staff/customers/{id}/documents(id=${customerId})}">문서 검증</a>
+      <a th:classappend="${activeView == 'rag'} ? ' active'"
+         th:href="@{/staff/customers/{id}/rag(id=${customerId})}">Evidence RAG</a>
+      <a th:classappend="${activeView == 'review'} ? ' active'"
+         th:href="@{/staff/customers/{id}/review(id=${customerId})}">검토 처리</a>
+      <a th:classappend="${activeView == 'model'} ? ' active'"
+         th:href="@{/staff/customers/{id}/model(id=${customerId})}">모델 근거</a>
+    </nav>
+  </aside>
 
-  <main>
+  <div class="console-shell">
+    <header class="topbar">
+      <div>
+        <strong>대출심사 워크벤치</strong>
+        <small th:text="|선택 고객 ${customerId} · ${selectedCase.reviewStatus}|">선택 고객 C002</small>
+      </div>
+      <div class="topbar-search">
+        <input value="C001, C002, C003" aria-label="고객 검색" readonly>
+        <span th:text="${selectedCase.riskLevel}">고위험</span>
+      </div>
+      <a class="customer-link" href="/customer">고객 화면</a>
+    </header>
+
+    <main>
     <section class="page-title">
       <div>
         <p class="eyebrow">STAFF CASE MANAGEMENT</p>
-        <h1>심사 케이스 관리</h1>
+        <h1>심사 고객관리</h1>
       </div>
       <div class="action-bar">
         <input value="C001, C002, C003" aria-label="고객 검색" readonly>
@@ -29,7 +59,7 @@
       </div>
     </section>
 
-    <section class="kpi-grid" aria-label="심사 현황">
+    <section class="kpi-grid" aria-label="심사 현황" th:if="${activeView == 'customers'}">
       <article><span>심사 대기</span><strong th:text="${pendingCount}">3</strong></article>
       <article><span>서류 미비</span><strong th:text="${missingDocsCount}">1</strong></article>
       <article><span>고위험</span><strong th:text="${highRiskCount}">1</strong></article>
@@ -37,9 +67,9 @@
     </section>
 
     <section class="workspace">
-      <article class="case-table" aria-label="고객 심사 목록">
+      <article class="case-table" aria-label="고객 심사 목록" th:if="${activeView == 'customers'}">
         <div class="table-head">
-          <h2>고객 목록</h2>
+          <h2>심사 대상 고객</h2>
           <span>Demo cases</span>
         </div>
         <table>
@@ -102,7 +132,7 @@
           </article>
         </div>
 
-        <section class="document-panel">
+        <section id="document-evidence" class="document-panel" th:if="${activeView == 'documents'}">
           <div class="panel-title">
             <h3>제출 문서</h3>
             <em th:text="${selectedCase.extractionStatus}">추출 완료</em>
@@ -204,7 +234,152 @@
           </p>
         </section>
 
-        <section class="factor-panel">
+        <section id="evidence-rag" class="rag-panel" th:if="${activeView == 'rag' and ragTrace.available()}">
+          <div class="panel-title">
+            <h3>Evidence RAG</h3>
+            <em th:text="${ragTrace.answer.answerStatus}">ANSWERED</em>
+          </div>
+          <form class="rag-search-form" th:action="@{/staff/customers/{id}/rag(id=${customerId})}" method="get">
+            <label for="ragQuery">직원 질문</label>
+            <div>
+              <input id="ragQuery"
+                     name="ragQuery"
+                     type="search"
+                     th:value="${ragQuery}"
+                     placeholder="예: DSR 산출방식은 무엇인가?">
+              <button type="submit">근거 검색</button>
+            </div>
+          </form>
+          <div class="rag-search-result" th:if="${ragSearch.available()}">
+            <div class="rag-search-status">
+              <span th:text="${ragSearch.answer.answerStatus}">ANSWERED</span>
+            </div>
+            <div class="rag-question">
+              <span>직접 검색 질문</span>
+              <strong th:text="${ragSearch.query}">DSR 산출방식은 무엇인가?</strong>
+            </div>
+            <p class="rag-answer" th:text="${ragSearch.answer.answer}">
+              검색된 근거를 직원 검토용 답변 초안으로 요약했습니다.
+            </p>
+            <div class="rag-policy">
+              <span th:text="|검색 모드: ${ragSearch.retrievalMode}|">검색 모드: hybrid</span>
+              <span th:text="|TopK: ${ragSearch.retrievalPolicy['top_k']}|">TopK: 4</span>
+              <span th:if="${ragSearch.humanReviewRequired}">직원 검토 필요</span>
+            </div>
+            <ol class="rag-citations">
+              <li th:each="citation : ${ragSearch.finalEvidence}">
+                <div>
+                  <strong th:text="${citation.documentTitle}">공식 문서</strong>
+                  <span th:text="${citation.sourceType}">OFFICIAL_PUBLIC</span>
+                </div>
+                <p th:text="${citation.section}">section</p>
+                <small th:text="|page ${citation.pageStart}-${citation.pageEnd} · ${citation.chunkId}|">page 1-1</small>
+                <blockquote th:text="${citation.textPreview}">근거 미리보기</blockquote>
+              </li>
+            </ol>
+          </div>
+          <div class="rag-search-result rag-panel-error" th:unless="${ragSearch.available()}">
+            <p th:text="${ragSearch.errorCode}">AI_RAG_SEARCH_SERVICE_UNAVAILABLE</p>
+          </div>
+          <div class="rag-question">
+            <span>검증 질문</span>
+            <strong th:text="${ragTrace.query}">DSR 산출식은 무엇인가?</strong>
+          </div>
+          <p class="rag-answer" th:text="${ragTrace.answer.answer}">
+            검색된 승인 문서 근거를 기준으로 검토해야 합니다.
+          </p>
+          <div class="rag-policy">
+            <span th:text="|검색: ${ragTrace.retrievalPolicy['fast_mode']}|">검색: Dense + BM25 + RRF</span>
+            <span th:text="|정렬: ${ragTrace.retrievalPolicy['accuracy_mode']}|">정렬: cross-encoder rerank</span>
+            <span th:if="${ragTrace.humanReviewRequired}">직원 검토 필요</span>
+          </div>
+          <ol class="rag-citations">
+            <li th:each="citation : ${ragTrace.answer.citations}">
+              <div>
+                <strong th:text="${citation.documentTitle}">공식 문서</strong>
+                <span th:text="${citation.sourceType}">OFFICIAL_PUBLIC</span>
+              </div>
+              <p th:text="${citation.section}">section</p>
+              <small th:text="|page ${citation.pageStart}-${citation.pageEnd} · ${citation.chunkId}|">page 1-1</small>
+              <blockquote th:text="${citation.textPreview}">근거 미리보기</blockquote>
+            </li>
+          </ol>
+        </section>
+        <section id="evidence-rag" class="rag-panel rag-panel-error" th:if="${activeView == 'rag' and !ragTrace.available()}">
+          <div class="panel-title">
+            <h3>Evidence RAG</h3>
+            <em>unavailable</em>
+          </div>
+          <p th:text="${ragTrace.errorCode}">AI_RAG_SERVICE_UNAVAILABLE</p>
+        </section>
+
+        <section class="review-flow" th:if="${activeView == 'review'}" aria-label="검토 처리 단계">
+          <article>
+            <span>1</span>
+            <strong>초안 확인</strong>
+            <p>모델, 문서, 정책 근거를 함께 확인합니다.</p>
+          </article>
+          <article>
+            <span>2</span>
+            <strong>조치 선택</strong>
+            <p>승인, 추가 서류 요청, 메모 저장 중 필요한 액션을 선택합니다.</p>
+          </article>
+          <article>
+            <span>3</span>
+            <strong>결과 반영</strong>
+            <p>처리 상태와 고객 리포트 연결을 확인합니다.</p>
+          </article>
+        </section>
+
+        <section id="review-workflow" class="draft-panel" th:if="${activeView == 'review' and reviewDraft.available()}">
+          <div class="panel-title">
+            <h3>검토 초안</h3>
+            <em th:text="${reviewDraft.status}">draft</em>
+          </div>
+          <div class="draft-summary">
+            <span>AI 초안 요약</span>
+            <p th:text="${reviewDraft.summary}">
+              직원 검토가 필요한 초안입니다.
+            </p>
+          </div>
+          <div class="draft-grid">
+            <article>
+              <span>모델 근거</span>
+              <ul>
+                <li th:each="item : ${reviewDraft.modelFactors}" th:text="${item}">최근 연체 횟수</li>
+              </ul>
+            </article>
+            <article>
+              <span>문서 확인</span>
+              <ul>
+                <li th:if="${reviewDraft.missingItems.isEmpty() and reviewDraft.conflicts.isEmpty()}">특이사항 없음</li>
+                <li th:each="item : ${reviewDraft.missingItems}" th:text="|누락: ${item}|">누락: annual_income</li>
+                <li th:each="item : ${reviewDraft.conflicts}" th:text="${item}">희망 대출금 불일치</li>
+              </ul>
+            </article>
+            <article>
+              <span>정책 근거</span>
+              <ul>
+                <li th:each="item : ${reviewDraft.policyCitations}" th:text="${item}">official-002 p.10-11</li>
+              </ul>
+            </article>
+            <article>
+              <span>확인 질문</span>
+              <ul>
+                <li th:each="item : ${reviewDraft.recommendedQuestions}" th:text="${item}">추가 증빙 확인</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+        <section id="review-workflow" class="draft-panel draft-panel-error" th:if="${activeView == 'review' and !reviewDraft.available()}">
+          <div class="panel-title">
+            <h3>검토 초안</h3>
+            <em>unavailable</em>
+          </div>
+          <p th:text="${reviewDraft.errorCode}">AI_REVIEW_DRAFT_SERVICE_UNAVAILABLE</p>
+        </section>
+
+        <section id="model-evidence" class="factor-panel" th:if="${activeView == 'model'}">
           <h3>긍정 기여 요인</h3>
           <ul th:if="${prediction.successful()}">
             <li th:each="factor : ${prediction.positiveFactors}">
@@ -214,7 +389,7 @@
           </ul>
         </section>
 
-        <section class="factor-panel">
+        <section class="factor-panel" th:if="${activeView == 'model'}">
           <h3>부정 기여 요인</h3>
           <ul th:if="${prediction.successful()}">
             <li th:each="factor : ${prediction.negativeFactors}">
@@ -224,10 +399,36 @@
           </ul>
         </section>
 
-        <section class="review-actions">
-          <a th:href="@{/customer/report/{id}(id=${customerId})}">고객 리포트 보기</a>
-          <button type="button">추가 서류 요청</button>
-          <button type="button">검토 메모 작성</button>
+        <section class="review-action-panel" th:if="${activeView == 'review' and reviewActions.successful()}">
+          <div class="panel-title">
+            <h3>처리 액션</h3>
+            <em th:text="${reviewActions.currentState}">draft_ready</em>
+          </div>
+          <div class="review-action-submitted" th:if="${reviewActions.lastActionId != null}">
+            <span>최근 처리 결과</span>
+            <strong th:text="${reviewActions.lastActionLabel}">추가 서류 요청</strong>
+            <span th:text="|처리 시각: ${reviewActions.lastActionAt}|">처리 시각</span>
+          </div>
+          <div class="review-action-list">
+            <article th:each="action : ${reviewActions.availableActions}"
+                     th:classappend="${action.enabled} ? ' enabled' : ' disabled'">
+              <form th:action="@{/staff/customers/{customerId}/review-actions/{actionId}(customerId=${customerId}, actionId=${action.actionId})}" method="post">
+                <button type="submit"
+                        th:disabled="${!action.enabled}"
+                        th:text="${action.label}">검토 초안 확인 완료</button>
+              </form>
+              <span th:text="|다음 상태: ${action.statusAfterAction}|">다음 상태: draft_accepted</span>
+              <p th:text="${action.reason}">직원 확인이 필요합니다.</p>
+            </article>
+          </div>
+          <a class="customer-report-action" th:href="@{/customer/report/{id}(id=${customerId})}">고객 리포트 확인</a>
+        </section>
+        <section class="review-action-panel review-action-error" th:if="${activeView == 'review' and !reviewActions.successful()}">
+          <div class="panel-title">
+            <h3>직원 검토 액션</h3>
+            <em>unavailable</em>
+          </div>
+          <p th:text="${reviewActions.errorCode}">AI_REVIEW_ACTION_SERVICE_UNAVAILABLE</p>
         </section>
 
         <section class="safety-note">
@@ -236,7 +437,8 @@
         </section>
       </aside>
     </section>
-  </main>
+    </main>
+  </div>
   <script>
     (() => {
       const rows = document.querySelectorAll(".comparison-table tbody tr[data-field]");
