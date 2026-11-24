@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import Mock
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -119,6 +121,71 @@ class ApiContractTest(unittest.TestCase):
         self.assertIn(body["answer"]["answer_status"], {"ANSWERED", "ANSWERED_WITH_CAUTION"})
         self.assertGreaterEqual(len(body["final_evidence"]), 1)
         self.assertGreaterEqual(len(body["answer"]["citations"]), 1)
+        self.assertIn("answer_generation", body["retrieval_policy"])
+        self.assertIn("qdrant_attempted", body["retrieval_policy"])
+        self.assertIn("qdrant_used", body["retrieval_policy"])
+        self.assertIn("retrieval_ms", body["retrieval_policy"])
+        self.assertIn("generation_ms", body["retrieval_policy"])
+        self.assertIn("total_ms", body["retrieval_policy"])
+        self.assertEqual(body["retrieval_policy"]["workflow_engine"], "langgraph")
+        workflow_nodes = [step["node"] for step in body["retrieval_policy"]["workflow_trace"]]
+        self.assertEqual(
+            workflow_nodes,
+            ["guard", "load_chunks", "retrieve_bm25", "retrieve_dense", "fuse", "generate"],
+        )
+
+    @patch("app.rag.httpx.post")
+    def test_rag_search_uses_ollama_when_generation_is_available(self, mock_post: Mock) -> None:
+        mock_response = Mock()
+        mock_response.raise_for_status.return_value = None
+        mock_response.json.return_value = {
+            "response": "DSR은 모든 대출의 원리금 상환액을 연간 소득으로 나누어 산출합니다. 직원은 산출식과 적용 범위를 근거 문서로 확인해야 합니다. [1]"
+        }
+        mock_post.return_value = mock_response
+
+        response = self.client.post(
+            "/v1/rag/search",
+            json={
+                "customer_id": "C002",
+                "query": "DSR 산출방식은 무엇인가?",
+                "method": "bm25",
+                "top_k": 3,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertIn("DSR", body["answer"]["answer"])
+        self.assertTrue(body["retrieval_policy"]["answer_generation"].startswith("ollama:"))
+        self.assertGreaterEqual(body["retrieval_policy"]["generation_ms"], 0)
+        self.assertTrue(
+            body["answer"]["reason"].startswith(
+                "검색된 근거 chunk만 사용해 직원 검토용 답변 초안을 생성했습니다."
+            )
+        )
+        mock_post.assert_called_once()
+
+    @patch("app.rag.BM25Index.search", return_value=[])
+    def test_rag_search_insufficient_evidence_text_is_readable_korean(self, _mock_search: Mock) -> None:
+        response = self.client.post(
+            "/v1/rag/search",
+            json={
+                "customer_id": "C002",
+                "query": "DSR 산출방식은 무엇인가?",
+                "method": "bm25",
+                "top_k": 3,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["retrieval_policy"]["workflow_engine"], "langgraph")
+        self.assertEqual(body["answer"]["answer_status"], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(
+            body["answer"]["answer"],
+            "현재 승인된 RAG 문서에서 이 질문을 뒷받침할 근거를 찾지 못했습니다.",
+        )
+        self.assertEqual(body["answer"]["reason"], "검색 후보가 없어 직원 확인이 필요합니다.")
 
     def test_rag_search_endpoint_refuses_sensitive_identifier_request(self) -> None:
         response = self.client.post(
@@ -136,6 +203,8 @@ class ApiContractTest(unittest.TestCase):
         self.assertEqual(body["answer"]["answer_status"], "REFUSED_SENSITIVE_REQUEST")
         self.assertEqual(body["final_evidence"], [])
         self.assertEqual(body["answer"]["citations"], [])
+        self.assertEqual(body["retrieval_policy"]["workflow_trace"][0]["node"], "guard")
+        self.assertTrue(body["retrieval_policy"]["workflow_trace"][0]["pii_guard_triggered"])
 
     def test_rag_search_get_endpoint_supports_staff_page_form(self) -> None:
         response = self.client.get(

@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -216,7 +216,7 @@ class RagTraceResponse(BaseModel):
     query: str
     category: Literal["supported", "ambiguous", "unsupported", "sensitive"]
     expected_status: str
-    retrieval_policy: dict[str, str | int]
+    retrieval_policy: dict[str, Any]
     hybrid_candidates: list[RagCitation] = Field(default_factory=list)
     final_evidence: list[RagCitation] = Field(default_factory=list)
     answer: RagAnswer
@@ -240,7 +240,7 @@ class RagSearchResponse(BaseModel):
     retrieval_mode: Literal["hybrid", "bm25_fallback", "failed"]
     answer: RagAnswer
     final_evidence: list[RagCitation] = Field(default_factory=list)
-    retrieval_policy: dict[str, str | int | float | bool] = Field(default_factory=dict)
+    retrieval_policy: dict[str, Any] = Field(default_factory=dict)
     human_review_required: bool
     error_code: str | None = None
 
