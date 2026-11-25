@@ -31,22 +31,22 @@
 
     <section class="report-grid">
       <article>
-        <h2>강점</h2>
+        <h2>이번 등급 판단에 크게 작용한 요인</h2>
         <ul th:if="${prediction.successful()}">
           <li th:each="factor : ${prediction.positiveFactors}" th:text="|${factor.displayName}: ${factor.shapValue}|">통신비 납부 금액: 0.24</li>
         </ul>
         <p th:unless="${prediction.successful()}">예측 API 결과를 가져오면 표시됩니다.</p>
       </article>
       <article>
-        <h2>주의 요인</h2>
+        <h2>반대 방향으로 작용한 요인</h2>
         <ul th:if="${prediction.successful()}">
           <li th:each="factor : ${prediction.negativeFactors}" th:text="|${factor.displayName}: ${factor.shapValue}|">학자금 연체 횟수: -0.18</li>
         </ul>
         <p th:unless="${prediction.successful()}">예측 API 결과를 가져오면 표시됩니다.</p>
       </article>
       <article>
-        <h2>추천 행동</h2>
-        <p>자동이체 유지, 소액 연체 알림 설정, 불필요한 구독 정리를 우선 권장합니다.</p>
+        <h2>안내</h2>
+        <p>위 요인은 이번 예측에 대한 모델의 기여도입니다. 등급을 바꾸는 방법을 보장하지 않으니, 상환 계획은 담당 직원과 상담하세요.</p>
       </article>
     </section>
   </main>
