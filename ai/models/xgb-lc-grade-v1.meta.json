@@ -1,0 +1,786 @@
+{
+  "model_version": "xgb-lc-grade-8c896922",
+  "model_file": "xgb-lc-grade-v1.ubj",
+  "model_sha256": "1f78c6c41b441df6eb5c192e0977b56264edfa09ae07477ec0110e74a9edad39",
+  "format": "xgboost-ubjson",
+  "generated_by": "scripts/export_legacy_model.py",
+  "xgboost_version": "3.1.2",
+  "objective": "multi:softprob",
+  "num_class": 7,
+  "boosted_rounds": 1763,
+  "iteration_range": [
+    0,
+    1763
+  ],
+  "missing_value": "NaN",
+  "source": {
+    "repository": "https://github.com/Fisa5th-AI-Final-Wooram/LLM.git",
+    "commit": "3c658ba236b83aa52c430b7762ab95dfc2c57499",
+    "path": "app/model/xgboost_model_original_features.pkl",
+    "sha256": "8c8969225a08728e7ebd91891e3eb173ebd146232f487662024cf7e501b8c098",
+    "rounds_in_source": 1863,
+    "best_iteration_in_source": 1762
+  },
+  "class_to_grade": {
+    "0": "G",
+    "1": "F",
+    "2": "E",
+    "3": "D",
+    "4": "C",
+    "5": "B",
+    "6": "A"
+  },
+  "class_to_grade_status": "inferred_from_model_behavior",
+  "class_to_grade_basis": [
+    "No XGBoost training code or notebook exists in the read-only legacy sources, so the label encoding cannot be read from code.",
+    "The legacy service maps indices 0..6 to A..G (app/pipelines/line1_predict.py:61), and the sibling LightGBM script encodes LC_grade with LabelEncoder (app/services/ml_model.py:48-49). The model's behaviour contradicts that order.",
+    "One-lever-at-a-time sweep (2026-11-24) over 6 age x sex base groups and 10 risk levers: 52 of 60 comparisons of the safest versus riskiest value moved toward a lower class index; LC_mths_since_last_delinq was the only lever moving the other way (6 of 6). Some levers are non-monotonic between the endpoints.",
+    "An all-zero row (annual income 0) predicts class 0 with probability 0.55.",
+    "Decision 2026-11-25 (user): read higher class index as better grade, 0=G ... 6=A."
+  ],
+  "features": [
+    {
+      "name": "SEX_CD",
+      "type": "int",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "AGE_IS_ETC",
+      "type": "int",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "AGE_ORDINAL",
+      "type": "int",
+      "used_in_model": true,
+      "split_count": 5,
+      "indicator_split_count": 0,
+      "split_min": 4.0,
+      "split_p05": 4.2,
+      "split_p50": 11.0,
+      "split_p95": 11.8,
+      "split_max": 12.0,
+      "thresholds": [
+        4.0,
+        5.0,
+        11.0,
+        12.0
+      ]
+    },
+    {
+      "name": "MBR_RK",
+      "type": "int",
+      "used_in_model": true,
+      "split_count": 19,
+      "indicator_split_count": 0,
+      "split_min": 2.0,
+      "split_p05": 2.0,
+      "split_p50": 3.0,
+      "split_p95": 4.0,
+      "split_max": 4.0,
+      "thresholds": [
+        2.0,
+        3.0,
+        4.0
+      ]
+    },
+    {
+      "name": "LIFE_STAGE_ORDINAL",
+      "type": "int",
+      "used_in_model": true,
+      "split_count": 24,
+      "indicator_split_count": 0,
+      "split_min": 6.0,
+      "split_p05": 6.0,
+      "split_p50": 7.5,
+      "split_p95": 10.0,
+      "split_max": 10.0,
+      "thresholds": [
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0
+      ]
+    },
+    {
+      "name": "TOT_USE_AM",
+      "type": "int",
+      "used_in_model": true,
+      "split_count": 118,
+      "indicator_split_count": 0,
+      "split_min": 10000.0,
+      "split_p05": 10000.0,
+      "split_p50": 75000.0,
+      "split_p95": 1130000.0,
+      "split_max": 1270000.0
+    },
+    {
+      "name": "신용_소비_비중",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 207,
+      "indicator_split_count": 0,
+      "split_min": 0.0166666675,
+      "split_p05": 0.0166666675,
+      "split_p50": 0.984615386,
+      "split_p95": 1.0,
+      "split_max": 1.0
+    },
+    {
+      "name": "체크_소비_비중",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 81,
+      "indicator_split_count": 0,
+      "split_min": 0.0101010101,
+      "split_p05": 0.0101010101,
+      "split_p50": 0.0101010101,
+      "split_p95": 1.0,
+      "split_max": 1.0
+    },
+    {
+      "name": "FUNITR_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "APPLNC_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "HLTHFS_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "BLDMNG_AM",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 1,
+      "indicator_split_count": 0,
+      "split_min": 10000.0,
+      "split_p05": 10000.0,
+      "split_p50": 10000.0,
+      "split_p95": 10000.0,
+      "split_max": 10000.0,
+      "thresholds": [
+        10000.0
+      ]
+    },
+    {
+      "name": "ARCHIT_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "OPTIC_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "AGRICTR_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "LEISURE_S_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "LEISURE_P_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "CULTURE_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "SANIT_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "INSU_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "OFFCOM_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "BOOK_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "RPR_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "HOTEL_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "GOODS_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "TRVL_AM",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 1,
+      "indicator_split_count": 0,
+      "split_min": 70000.0,
+      "split_p05": 70000.0,
+      "split_p50": 70000.0,
+      "split_p95": 70000.0,
+      "split_max": 70000.0,
+      "thresholds": [
+        70000.0
+      ]
+    },
+    {
+      "name": "FUEL_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "SVC_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "DISTBNP_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "DISTBP_AM",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 14,
+      "indicator_split_count": 0,
+      "split_min": 10000.0,
+      "split_p05": 10000.0,
+      "split_p50": 35000.0,
+      "split_p95": 607500.0,
+      "split_max": 640000.0,
+      "thresholds": [
+        10000.0,
+        30000.0,
+        40000.0,
+        70000.0,
+        190000.0,
+        530000.0,
+        590000.0,
+        640000.0
+      ]
+    },
+    {
+      "name": "GROCERY_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "HOS_AM",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 2,
+      "indicator_split_count": 0,
+      "split_min": 10000.0,
+      "split_p05": 10000.0,
+      "split_p50": 10000.0,
+      "split_p95": 10000.0,
+      "split_max": 10000.0,
+      "thresholds": [
+        10000.0
+      ]
+    },
+    {
+      "name": "CLOTH_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "RESTRNT_AM",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 5,
+      "indicator_split_count": 0,
+      "split_min": 10000.0,
+      "split_p05": 20000.0,
+      "split_p50": 70000.0,
+      "split_p95": 118000.0,
+      "split_max": 120000.0,
+      "thresholds": [
+        10000.0,
+        60000.0,
+        70000.0,
+        110000.0,
+        120000.0
+      ]
+    },
+    {
+      "name": "AUTOMNT_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "AUTOSL_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "KITWR_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "FABRIC_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "ACDM_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "MBRSHOP_AM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "월평균_통신비_금액",
+      "type": "int",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "분기_통신비_연체횟수",
+      "type": "int",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "학자금_대출금액",
+      "type": "int",
+      "used_in_model": true,
+      "split_count": 4,
+      "indicator_split_count": 0,
+      "split_min": 192231.0,
+      "split_p05": 452256.75,
+      "split_p50": 1962508.5,
+      "split_p95": 2764926.9999999995,
+      "split_max": 2900041.0,
+      "thresholds": [
+        192231.0,
+        1925736.0,
+        1999281.0,
+        2900041.0
+      ]
+    },
+    {
+      "name": "학자금_연체횟수_분기",
+      "type": "int",
+      "used_in_model": true,
+      "split_count": 324,
+      "indicator_split_count": 0,
+      "split_min": 1.0,
+      "split_p05": 1.0,
+      "split_p50": 1.0,
+      "split_p95": 2.0,
+      "split_max": 2.0,
+      "thresholds": [
+        1.0,
+        2.0
+      ]
+    },
+    {
+      "name": "학자금_연체_잔액",
+      "type": "int",
+      "used_in_model": true,
+      "split_count": 45,
+      "indicator_split_count": 0,
+      "split_min": 49760.0,
+      "split_p05": 49760.0,
+      "split_p50": 104723.0,
+      "split_p95": 842569.1999999995,
+      "split_max": 6565604.0
+    },
+    {
+      "name": "소액결제_사용횟수",
+      "type": "int",
+      "used_in_model": true,
+      "split_count": 477,
+      "indicator_split_count": 0,
+      "split_min": 1.0,
+      "split_p05": 2.0,
+      "split_p50": 4.0,
+      "split_p95": 6.0,
+      "split_max": 6.0,
+      "thresholds": [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0
+      ]
+    },
+    {
+      "name": "소액결제_사용금액",
+      "type": "int",
+      "used_in_model": true,
+      "split_count": 17,
+      "indicator_split_count": 0,
+      "split_min": 76.0,
+      "split_p05": 76.0,
+      "split_p50": 76.0,
+      "split_p95": 3106.0,
+      "split_max": 3106.0,
+      "thresholds": [
+        76.0,
+        3106.0
+      ]
+    },
+    {
+      "name": "정기구독_갯수",
+      "type": "int",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "정기구독_금액",
+      "type": "int",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "SNS_사용횟수_Z",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "쇼핑_서비스_사용일수",
+      "type": "int",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "LC_loan_amnt",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 252,
+      "indicator_split_count": 0,
+      "split_min": 1755000.0,
+      "split_p05": 1755000.0,
+      "split_p50": 1755000.0,
+      "split_p95": 1974375.0,
+      "split_max": 1974375.0,
+      "thresholds": [
+        1755000.0,
+        1974375.0
+      ]
+    },
+    {
+      "name": "LC_TERM_NUM",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "LC_dti",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 1198,
+      "indicator_split_count": 0,
+      "split_min": 1.12,
+      "split_p05": 1.12,
+      "split_p50": 8.96000004,
+      "split_p95": 27.5400009,
+      "split_max": 27.5400009
+    },
+    {
+      "name": "EMP_LENGTH_NUM",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 758,
+      "indicator_split_count": 0,
+      "split_min": 0.5,
+      "split_p05": 0.5,
+      "split_p50": 3.0,
+      "split_p95": 7.0,
+      "split_max": 10.0
+    },
+    {
+      "name": "LC_open_acc",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 513,
+      "indicator_split_count": 0,
+      "split_min": 2.0,
+      "split_p05": 2.0,
+      "split_p50": 4.0,
+      "split_p95": 5.0,
+      "split_max": 6.0,
+      "thresholds": [
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0
+      ]
+    },
+    {
+      "name": "LC_num_rev_accts",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 652,
+      "indicator_split_count": 0,
+      "split_min": 3.0,
+      "split_p05": 3.0,
+      "split_p50": 4.0,
+      "split_p95": 6.0,
+      "split_max": 6.0,
+      "thresholds": [
+        3.0,
+        4.0,
+        5.0,
+        6.0
+      ]
+    },
+    {
+      "name": "LC_revol_bal",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 968,
+      "indicator_split_count": 0,
+      "split_min": 58500.0,
+      "split_p05": 197437.5,
+      "split_p50": 829237.5,
+      "split_p95": 3199950.0,
+      "split_max": 3199950.0
+    },
+    {
+      "name": "LC_revol_util",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 948,
+      "indicator_split_count": 0,
+      "split_min": 0.300000012,
+      "split_p05": 0.899999976,
+      "split_p50": 9.69999981,
+      "split_p95": 22.3999996,
+      "split_max": 22.3999996
+    },
+    {
+      "name": "LC_bc_util",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 1068,
+      "indicator_split_count": 0,
+      "split_min": 0.400000006,
+      "split_p05": 0.400000006,
+      "split_p50": 9.5,
+      "split_p95": 15.3999996,
+      "split_max": 22.3999996
+    },
+    {
+      "name": "LC_delinq_2yrs",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 154,
+      "indicator_split_count": 0,
+      "split_min": 1.0,
+      "split_p05": 1.0,
+      "split_p50": 1.0,
+      "split_p95": 2.0,
+      "split_max": 2.0,
+      "thresholds": [
+        1.0,
+        2.0
+      ]
+    },
+    {
+      "name": "LC_pub_rec",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "LC_inq_last_6mths",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 147,
+      "indicator_split_count": 0,
+      "split_min": 1.0,
+      "split_p05": 1.0,
+      "split_p50": 1.0,
+      "split_p95": 2.0,
+      "split_max": 2.0,
+      "thresholds": [
+        1.0,
+        2.0
+      ]
+    },
+    {
+      "name": "LC_mths_since_last_delinq",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 666,
+      "indicator_split_count": 0,
+      "split_min": 3.0,
+      "split_p05": 3.0,
+      "split_p50": 5.0,
+      "split_p95": 9.0,
+      "split_max": 36.0,
+      "thresholds": [
+        3.0,
+        5.0,
+        6.0,
+        7.0,
+        9.0,
+        36.0
+      ]
+    },
+    {
+      "name": "LC_mths_since_last_record",
+      "type": "float",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "LC_annual_inc",
+      "type": "float",
+      "used_in_model": true,
+      "split_count": 847,
+      "indicator_split_count": 0,
+      "split_min": 14215500.0,
+      "split_p05": 14215500.0,
+      "split_p50": 34807500.0,
+      "split_p95": 65812500.0,
+      "split_max": 73125000.0
+    },
+    {
+      "name": "HO_MORTGAGE",
+      "type": "i",
+      "used_in_model": false,
+      "split_count": 0,
+      "indicator_split_count": 0
+    },
+    {
+      "name": "HO_OWN",
+      "type": "i",
+      "used_in_model": true,
+      "split_count": 0,
+      "indicator_split_count": 111
+    },
+    {
+      "name": "HO_RENT",
+      "type": "i",
+      "used_in_model": true,
+      "split_count": 0,
+      "indicator_split_count": 48
+    },
+    {
+      "name": "PURPOSE_ETC_PURPOSE",
+      "type": "i",
+      "used_in_model": true,
+      "split_count": 0,
+      "indicator_split_count": 386
+    },
+    {
+      "name": "PURPOSE_debt_consolidation",
+      "type": "i",
+      "used_in_model": true,
+      "split_count": 0,
+      "indicator_split_count": 188
+    },
+    {
+      "name": "PURPOSE_other",
+      "type": "i",
+      "used_in_model": true,
+      "split_count": 0,
+      "indicator_split_count": 62
+    }
+  ]
+}

@@ -1,24 +1,29 @@
 {
   "name": "prediction-result-contract",
-  "status": "in_progress",
-  "updated": "2026-08-13",
+  "status": "verified",
+  "updated": "2026-11-25",
   "endpoint": {
     "method": "GET",
     "path": "/v1/customers/{customer_id}/prediction",
     "implementation": "ai/app/main.py"
   },
   "current_implementation": {
-    "mode": "deterministic_demo",
-    "reason": "Legacy XGBoost artifact feature order and clean runtime compatibility are recorded but not yet wired into the canonical implementation repository.",
+    "mode": "legacy_model_inference",
+    "model_artifact": "ai/models/xgb-lc-grade-v1.ubj",
+    "model_metadata": "ai/models/xgb-lc-grade-v1.meta.json",
+    "customers": "ai/app/fixtures/synthetic_credit_features.json (synthetic C001-C003)",
+    "class_to_grade": "0=G, 1=F, 2=E, 3=D, 4=C, 5=B, 6=A; inferred from model behaviour, see class_to_grade_basis in the model metadata",
     "must_not_claim": [
-      "real model inference works",
-      "SHAP is calculated from the legacy model",
-      "the returned factors are production evidence"
+      "the class-to-grade mapping was confirmed from training code",
+      "the synthetic customers C001-C003 are real customers or a real feature distribution",
+      "SHAP factors are causal effects or guaranteed improvement actions",
+      "prediction accuracy on a real customer distribution has been measured",
+      "the model makes broad use of alternative data: 39 of 72 features, including most alternative-data features and sex, are never used in any split"
     ]
   },
   "success_schema": {
     "status": "success",
-    "model_version": "xgb-credit-v1",
+    "model_version": "xgb-lc-grade-8c896922",
     "credit_grade": "A|B|C|D|E|F|G",
     "class_probabilities": {
       "A": "float 0..1",
@@ -31,37 +36,48 @@
     },
     "confidence": "probability of credit_grade",
     "explained_class": "same as credit_grade",
-    "positive_factors": "0..3 ShapFactor items with positive shap_value",
-    "negative_factors": "0..3 ShapFactor items with negative shap_value",
+    "positive_factors": "0..3 ShapFactor items with positive shap_value for the predicted class",
+    "negative_factors": "0..3 ShapFactor items with negative shap_value for the predicted class",
     "error_code": null
   },
   "failure_schema": {
     "status": "failed",
-    "model_version": "xgb-credit-v1",
+    "model_version": "loaded model version, or \"unavailable\" when the model cannot load",
     "credit_grade": null,
     "class_probabilities": null,
     "confidence": null,
     "explained_class": null,
     "positive_factors": [],
     "negative_factors": [],
-    "error_code": "required string"
+    "error_code": "required string, one of error_codes"
+  },
+  "error_codes": {
+    "INVALID_CUSTOMER_ID": "empty customer id",
+    "CUSTOMER_NOT_FOUND": "no synthetic customer with this id; never answered with another customer's result",
+    "CUSTOMER_DATA_UNAVAILABLE": "the synthetic customer file cannot be read",
+    "MODEL_UNAVAILABLE": "the model file or metadata cannot be loaded",
+    "INVALID_FEATURE_VALUE": "a feature value is not a finite number or null; values are never coerced to 0",
+    "PREDICTION_FAILED": "the model raised during prediction"
   },
   "safety_rules": [
     "Technical failures must never be represented as a real F grade.",
     "SHAP factors must explain only the predicted class.",
     "SHAP factors are predictive contributions, not causal claims or guaranteed improvement actions.",
-    "The API must return explicit failed status when prediction cannot run."
+    "The API must return explicit failed status when prediction cannot run.",
+    "Missing feature values are passed to the model as missing (NaN), never filled with 0.",
+    "Sensitive attributes (sex, age) that appear among SHAP factors are shown and labelled '(민감 속성)', never hidden."
   ],
   "verification": {
     "passed": [
-      "python syntax compilation",
-      "AI contract unit tests",
-      "FastAPI endpoint tests",
-      "docker-compose config parsing",
-      "git diff whitespace check"
+      "export equivalence against the original pickle: probability and SHAP error 0, negative control fails at 1.0e-3",
+      "FastAPI unit tests with the real model (50 tests), including SHAP additivity, fixture drift baseline, risk-worse-than-prime and lever endpoint checks",
+      "contract copy consistency test (failed before the workspace copy was synced)",
+      "Docker ai/web rebuild: model loaded once at startup with nthread=1",
+      "staff model and review pages and customer report render the live model grade and SHAP factor names for C001-C003; C999 returns CUSTOMER_NOT_FOUND"
     ],
-    "blocked": [
-      "real XGBoost inference and SHAP are blocked until feature order, classes, artifact hash and clean runtime are verified."
+    "not_verified": [
+      "class-to-grade mapping against training code (inferred from model behaviour)",
+      "prediction accuracy on a real customer distribution"
     ]
   }
 }

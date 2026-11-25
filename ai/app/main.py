@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi import Query
 
@@ -11,19 +14,34 @@ from .contracts import RagSearchRequest
 from .contracts import RagSearchResponse
 from .contracts import ReviewActionStateResponse
 from .contracts import ReviewDraft
+from .credit_model import CreditModelError
+from .credit_model import get_credit_model
 from .documents import build_demo_document_extraction
-from .prediction import build_demo_prediction
+from .prediction import build_prediction
 from .rag import answer_rag_question
 from .rag import load_rag_trace
 from .review import build_demo_review_draft
 from .review_actions import build_demo_review_action_state
 from .review_actions import submit_review_action
-# build_demo_prediction: 예측 데이터를 만들어내는 함수
+# build_prediction: 기존 XGBoost 모델로 합성 고객의 신용등급과 SHAP 요인을 계산하는 함수
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # 서버가 켜질 때 모델을 한 번만 미리 불러온다. 실패해도 서버는 뜨고,
+    # 예측 API가 MODEL_UNAVAILABLE 실패 응답을 돌려준다.
+    try:
+        get_credit_model()
+    except CreditModelError:
+        pass
+    yield
+
 
 app = FastAPI(
     title="WooRam Staff AI",
     version="0.1.0",
     description="Evidence-first APIs for an employee-reviewed credit workflow.",
+    lifespan=lifespan,
 )
 #description=> 현재 이 API 서버기 무슨 용도로 만들어졌는지 텍스트로 설명
 # 직원이 직접 검토하는 신용(대출/할부 등) 업무 프로세스를 지원하기 위한, 근거(데이터) 중심의 API
@@ -49,8 +67,8 @@ def health() -> HealthResponse:
     tags=["prediction"],
 )
 def get_prediction(customer_id: str) -> PredictionResult:
-    return build_demo_prediction(customer_id)
-# url에서 전달받은 customer_id를 build_demo_prediction 함수에 넘겨줌.
+    return build_prediction(customer_id)
+# url에서 전달받은 customer_id를 build_prediction 함수에 넘겨줌.
 # 그리고 그 함수가 만들어낸 결과물을 PredictionResult 형식으로 클라이언트에게 반환
 
 

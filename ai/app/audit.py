@@ -1,6 +1,6 @@
 from .contracts import AuditEvent, AuditTrailResponse
 from .documents import build_demo_document_extraction
-from .prediction import build_demo_prediction
+from .prediction import build_prediction
 from .rag import load_rag_trace
 from .review_actions import review_action_audit_events
 
@@ -9,7 +9,7 @@ DEMO_RAG_TRACE_ID = "rag-trace-supported-dsr-formula"
 
 
 def build_demo_audit_trail(customer_id: str) -> AuditTrailResponse:
-    prediction = build_demo_prediction(customer_id)
+    prediction = build_prediction(customer_id)
     document = build_demo_document_extraction(customer_id)
     rag_trace = load_rag_trace(DEMO_RAG_TRACE_ID)
 

@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from app.contracts import DocumentExtractionResult, DocumentField, PredictionResult, ReviewDraft, ShapFactor
 from app.documents import build_demo_document_extraction
-from app.prediction import build_demo_prediction
+from app.prediction import build_prediction, load_synthetic_customers
 
 
 PROBABILITIES = {
@@ -123,22 +123,24 @@ class ReviewDraftContractTest(unittest.TestCase):
             ReviewDraft(summary="test", status="approved")
 
 
-class DemoPredictionTest(unittest.TestCase):
-    def test_demo_prediction_matches_contract(self) -> None:
-        result = build_demo_prediction("C001")
+class ModelPredictionContractTest(unittest.TestCase):
+    def test_model_prediction_matches_contract(self) -> None:
+        result = build_prediction("C001")
         self.assertEqual(result.status, "success")
-        self.assertEqual(result.credit_grade, "C")
-        self.assertEqual(result.confidence, result.class_probabilities["C"])
+        self.assertEqual(result.confidence, result.class_probabilities[result.credit_grade])
+        self.assertEqual(result.explained_class, result.credit_grade)
         self.assertLessEqual(len(result.positive_factors), 3)
         self.assertLessEqual(len(result.negative_factors), 3)
 
-    def test_demo_prediction_varies_by_customer_id(self) -> None:
-        self.assertEqual(build_demo_prediction("C001").credit_grade, "C")
-        self.assertEqual(build_demo_prediction("C002").credit_grade, "D")
-        self.assertEqual(build_demo_prediction("C003").credit_grade, "B")
+    def test_model_prediction_varies_by_customer_id(self) -> None:
+        expected = {cid: c["expected"]["credit_grade"] for cid, c in load_synthetic_customers().items()}
+        self.assertEqual(len(set(expected.values())), 3)
+        for customer_id, grade in expected.items():
+            with self.subTest(customer_id=customer_id):
+                self.assertEqual(build_prediction(customer_id).credit_grade, grade)
 
     def test_empty_customer_id_returns_failed_contract(self) -> None:
-        result = build_demo_prediction(" ")
+        result = build_prediction(" ")
         self.assertEqual(result.status, "failed")
         self.assertEqual(result.error_code, "INVALID_CUSTOMER_ID")
 

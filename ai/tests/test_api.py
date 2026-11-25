@@ -4,7 +4,9 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from app.credit_model import get_credit_model
 from app.main import app
+from app.prediction import load_synthetic_customers
 
 
 class ApiContractTest(unittest.TestCase):
@@ -28,20 +30,17 @@ class ApiContractTest(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         body = response.json()
+        expected_grade = load_synthetic_customers()["C001"]["expected"]["credit_grade"]
         self.assertEqual(body["status"], "success")
-        self.assertEqual(body["model_version"], "xgb-credit-v1")
-        self.assertEqual(body["credit_grade"], "C")
-        self.assertEqual(body["explained_class"], "C")
-        self.assertEqual(body["confidence"], body["class_probabilities"]["C"])
+        self.assertEqual(body["model_version"], get_credit_model().model_version)
+        self.assertEqual(body["credit_grade"], expected_grade)
+        self.assertEqual(body["explained_class"], expected_grade)
+        self.assertEqual(body["confidence"], body["class_probabilities"][expected_grade])
         self.assertLessEqual(len(body["positive_factors"]), 3)
         self.assertLessEqual(len(body["negative_factors"]), 3)
 
     def test_prediction_endpoint_returns_customer_specific_results(self) -> None:
-        cases = {
-            "C001": "C",
-            "C002": "D",
-            "C003": "B",
-        }
+        cases = {cid: c["expected"]["credit_grade"] for cid, c in load_synthetic_customers().items()}
 
         for customer_id, expected_grade in cases.items():
             with self.subTest(customer_id=customer_id):
