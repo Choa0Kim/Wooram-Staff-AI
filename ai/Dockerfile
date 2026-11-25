@@ -1,7 +1,9 @@
 FROM python:3.12.11-slim
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# constraints.txt locks every installed package to the verified versions;
+# scripts/check_dependency_lock.py proves an image matches it.
+COPY requirements.txt constraints.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
 COPY models models
 COPY app app
 EXPOSE 8000
