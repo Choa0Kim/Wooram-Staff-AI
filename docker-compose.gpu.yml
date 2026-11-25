@@ -1,0 +1,27 @@
+# NVIDIA GPU가 있는 컴퓨터에서만 기본 파일 위에 덧씌우는 설정 (ollama에 GPU 1장 예약)
+# 실행: docker-compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+# GPU가 없는 컴퓨터는 이 파일 없이 기본 파일만으로 CPU에서 동작한다.
+services:
+
+  ollama:
+  # 실행 방식 설정
+    deploy:
+    # 그 중 자원에 관한 설정
+      resources:
+      # 미리 확보해 둘 자원
+        reservations:
+          # 확보할 장치들의 목록
+          devices:
+          # 장치 1개 속성 3개
+            - driver: nvidia
+              count: 1
+              # 하나의 장치에 용도가 여러개 일 수 있기 때문에 목록형태로 받음
+              # gpu (x) [gpu] (o)
+              capabilities: [gpu]
+
+# gpu 파일을 따로 만든 이유
+# gpu가 없는 환경에서도 기본파일(cpu)로 돌아가야 하기 때문에
+# gpu가 1장: 컴퓨터에 들어있는 gpu 장치(그래픽카드)가 1개라는 뜻
+
+# count: 1 => gpu를 한 장만 사용
+# count: all => 컴퓨터의 모든 gpu 사용
