@@ -1,5 +1,5 @@
 # Lock file for the ai image: exact versions of every installed package.
-# Generated from pip freeze of the verified CPU-torch image (2026-11-25). Regenerate only
+# Generated from pip freeze of the verified image (2026-11-25; queue deps added). Regenerate only
 # after a verified dependency change; scripts/check_dependency_lock.py compares an image to it.
 annotated-types==0.8.0
 anyio==4.16.0
@@ -48,9 +48,12 @@ portalocker==3.2.0
 protobuf==7.36.2
 pydantic==2.11.7
 pydantic_core==2.33.2
+pypdf==5.1.0
 python-dotenv==1.2.4
+python-multipart==0.0.34
 PyYAML==6.0.4
 qdrant-client==1.15.1
+redis==8.2.0
 regex==2026.11.23
 requests==2.34.2
 requests-toolbelt==1.0.0

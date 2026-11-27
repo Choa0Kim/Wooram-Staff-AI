@@ -1,0 +1,2 @@
+# Test-only packages for the local virtualenv. Not installed in the ai image.
+fakeredis==2.41.0

@@ -5,7 +5,10 @@ httpx==0.28.1
 langgraph==1.1.5
 numpy==2.5.2
 pydantic==2.11.7
+pypdf==5.1.0
+python-multipart==0.0.34
 qdrant-client==1.15.1
+redis==8.2.0
 sentence-transformers==5.1.0
 torch==2.15.0+cpu
 uvicorn[standard]==0.35.0

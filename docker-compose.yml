@@ -18,10 +18,18 @@ services:
       HF_HOME: /root/.cache/huggingface
       RAG_TRACE_DIR: /workspace/_workspace/wooram-staff-ai/07_agent-traces
       RAG_CHUNK_FILE: /workspace/_workspace/wooram-staff-ai/06_all-rag-chunks.jsonl
+      REDIS_URL: redis://redis:6379/0
+      CASE_DOCUMENT_DIR: /data/case-documents
+      # Queue cap = 60 s wait target / estimated job ms x workers (D-034); keep in step with ocr-worker.
+      # Override from the shell for experiments, e.g. $env:OCR_QUEUE_MAX='10'.
+      OCR_ESTIMATED_JOB_MS: ${OCR_ESTIMATED_JOB_MS:-1000}
+      OCR_WORKER_COUNT: ${OCR_WORKER_COUNT:-1}
+      OCR_QUEUE_MAX: ${OCR_QUEUE_MAX:-}
     volumes:
       - ../_workspace/wooram-staff-ai/07_agent-traces:/workspace/_workspace/wooram-staff-ai/07_agent-traces:ro
       - ../_workspace/wooram-staff-ai/06_all-rag-chunks.jsonl:/workspace/_workspace/wooram-staff-ai/06_all-rag-chunks.jsonl:ro
       - huggingface-cache:/root/.cache/huggingface
+      - case-documents:/data/case-documents
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -32,6 +40,33 @@ services:
         condition: service_started
       ollama:
         condition: service_started
+      redis:
+        condition: service_healthy
+
+  # Takes OCR jobs from Redis. Scale with: docker-compose up -d --scale ocr-worker=2
+  ocr-worker:
+    build: ./ai
+    command: ["python", "-m", "app.ocr_worker"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      CASE_DOCUMENT_DIR: /data/case-documents
+      OCR_STUB_DELAY_MS: ${OCR_STUB_DELAY_MS:-1000}
+      OCR_STUB_FAIL_RATE: ${OCR_STUB_FAIL_RATE:-0}
+      OCR_STUB_SEED: ${OCR_STUB_SEED:-}
+      OCR_VISIBILITY_TIMEOUT_MS: ${OCR_VISIBILITY_TIMEOUT_MS:-60000}
+    volumes:
+      - case-documents:/data/case-documents
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7.4.12-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   mysql:
     image: mysql:8.4.6
@@ -65,3 +100,4 @@ volumes:
   qdrant-data:
   ollama-data:
   huggingface-cache:
+  case-documents:
