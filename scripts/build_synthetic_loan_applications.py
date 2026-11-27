@@ -77,6 +77,11 @@ def sha256_of(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def text_sha256(path: Path) -> str:
+    """sha256 of a text file with CRLF read as LF, so a Windows checkout (core.autocrlf) gives the same hash."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def typed(field: str, raw: str) -> str | int | None:
     raw = raw.strip()
     if not raw:
@@ -210,7 +215,7 @@ def build(tsv: Path, font_dir: Path, out: Path) -> int:
 
     ground_truth = {
         "description": "Ground truth for the synthetic scanned loan applications (fictitious customers).",
-        "source": {"table": TSV_RELATIVE, "table_sha256": sha256_of(tsv),
+        "source": {"table": TSV_RELATIVE, "table_sha256": text_sha256(tsv),
                    "document_values": "extracted_value", "system_values": "expected_value", "statuses": "status"},
         "page": {"width_px": PAGE_W, "height_px": PAGE_H, "dpi": DPI, "text_layer": False,
                  "bbox_format": "xyxy_normalized_1000"},
@@ -231,7 +236,7 @@ def check(tsv: Path, out: Path, ground_truth_path: Path | None = None) -> int:
         return 1
     ground_truth = json.loads(ground_truth_path.read_text(encoding="utf-8"))
     problems = []
-    if ground_truth["source"]["table_sha256"] != sha256_of(tsv):
+    if ground_truth["source"]["table_sha256"] != text_sha256(tsv):
         problems.append("table hash changed since the documents were generated")
     recorded = {doc["file"]: doc for doc in ground_truth["documents"]}
     for file_name, customer_id, scenario, variant in DOCUMENTS:
