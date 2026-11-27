@@ -11,6 +11,7 @@ services:
 
   ai:
     build: ./ai
+    restart: unless-stopped
     environment:
       QDRANT_URL: http://qdrant:6333
       OLLAMA_URL: http://ollama:11434
@@ -46,6 +47,7 @@ services:
   # Takes OCR jobs from Redis. Scale with: docker-compose up -d --scale ocr-worker=2
   ocr-worker:
     build: ./ai
+    restart: unless-stopped  # a crashed worker comes back on its own (self-healing)
     command: ["python", "-m", "app.ocr_worker"]
     environment:
       REDIS_URL: redis://redis:6379/0
@@ -53,6 +55,7 @@ services:
       OCR_STUB_DELAY_MS: ${OCR_STUB_DELAY_MS:-1000}
       OCR_STUB_FAIL_RATE: ${OCR_STUB_FAIL_RATE:-0}
       OCR_STUB_SEED: ${OCR_STUB_SEED:-}
+      OCR_STUB_CRASH_MARKER: ${OCR_STUB_CRASH_MARKER:-}
       OCR_VISIBILITY_TIMEOUT_MS: ${OCR_VISIBILITY_TIMEOUT_MS:-60000}
     volumes:
       - case-documents:/data/case-documents
@@ -62,6 +65,12 @@ services:
 
   redis:
     image: redis:7.4.12-alpine
+    restart: unless-stopped
+    # AOF: every write is appended to disk and fsynced once a second, so a crash loses at most
+    # about 1 s of queue changes instead of everything since the last snapshot (D-035).
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis-data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -101,3 +110,4 @@ volumes:
   ollama-data:
   huggingface-cache:
   case-documents:
+  redis-data:
