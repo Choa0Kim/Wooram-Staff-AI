@@ -8,8 +8,13 @@ global RAG corpus.
 Backpressure: reject with 429 when the backlog (queued + processing + retry scheduled)
 reaches the cap derived from the 60-second staff wait target:
     cap = TARGET_WAIT_MS / estimated job ms * worker count
-OCR_QUEUE_MAX overrides the cap for experiments. The check and the enqueue are separate
-steps, so two simultaneous uploads can exceed the cap by one; acceptable at this scale.
+OCR_QUEUE_MAX overrides the cap for experiments.
+
+The cap is a soft limit: the check and the enqueue are separate steps, so simultaneous
+uploads can pass the check together and exceed the cap by up to their number. This is
+accepted on purpose (D-035): the cost is a few seconds of extra wait, no data is lost or
+corrupted, and an atomic check would move the upload path into a Lua script that is hard
+to verify under real concurrency.
 """
 from __future__ import annotations
 
@@ -161,6 +166,7 @@ def job_status(job_id: str) -> ApiResult:
             customer_id=job["customer_id"],
             status=job["status"],
             attempts=job.get("attempts", 0),
+            recoveries=job.get("recoveries", 0),
             created_at=job["created_at"],
             started_at=started,
             finished_at=finished,

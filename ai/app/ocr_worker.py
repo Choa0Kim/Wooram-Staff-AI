@@ -27,9 +27,13 @@ from .ocr_queue import (
     BACKOFF_BASE_MS,
     DEAD_KEY,
     DELAYED_KEY,
+    JOB_KEY_PREFIX,
     MAX_ATTEMPTS,
+    MAX_RECOVERIES,
     PROCESSING_KEY,
+    PROMOTE_DUE_RETRIES_LUA,
     QUEUE_KEY,
+    RECOVER_ORPHANS_LUA,
     VISIBILITY_TIMEOUT_MS,
     get_job,
     get_redis,
@@ -135,50 +139,40 @@ def handle_failure(r, job_id: str, error: str, now: int) -> str:
 def promote_due_retries(r, now: int) -> int:
     """다시 시도할 시각이 된(점수 <= now) 작업을 DELAYED_KEY에서 대기열로 되돌리고, 옮긴 개수를 돌려준다.
 
-    - r.zrangebyscore(DELAYED_KEY, 0, now)로 시각이 된 job_id들을 찾는다.
-    - 각각 r.zrem(DELAYED_KEY, job_id)으로 지우는데, 그 결과가 1일 때만 대기열에 넣는다(r.lpush).
-      worker가 여러 개면 둘이 같은 작업을 동시에 찾아 두 번 넣을 수 있기 때문이다.
-      먼저 지운 쪽만 넣게 하면 중복이 생기지 않는다.
-    - 되돌린 작업의 status는 "queued"로 바꾼다.
+    찾기 → 재시도 목록에서 빼기 → status="queued" → 대기열에 넣기를 Lua 스크립트 하나로
+    실행한다(PROMOTE_DUE_RETRIES_LUA). Redis는 스크립트를 중간에 끊지 않으므로, 도중에 worker가
+    죽어도 작업이 사라지지 않고, worker가 여러 개여도 같은 작업을 두 번 넣지 않는다.
     """
-    moved = 0
-    for job_id in r.zrangebyscore(DELAYED_KEY, 0, now):
-        # Only the worker whose ZREM succeeds moves the job, so two workers cannot queue it twice.
-        # Known gap: a crash between ZREM and LPUSH loses the job; a Lua script would close it.
-        if r.zrem(DELAYED_KEY, job_id) == 1:
-            pipe = r.pipeline(transaction=True)
-            pipe.hset(job_key(job_id), "status", "queued")
-            pipe.lpush(QUEUE_KEY, job_id)
-            pipe.execute()
-            moved += 1
-    return moved
+    # One Lua script finds, removes, re-labels and re-queues the due jobs atomically, so a worker
+    # crash cannot drop a job between ZREM and LPUSH and two workers cannot queue it twice (D-035).
+    script = r.register_script(PROMOTE_DUE_RETRIES_LUA)
+    return int(script(keys=[DELAYED_KEY, QUEUE_KEY], args=[now, JOB_KEY_PREFIX]))
 
 
 def recover_orphans(r, now: int, visibility_timeout_ms: int = VISIBILITY_TIMEOUT_MS) -> int:
-    """(보너스) '처리 중'에 너무 오래 머문 작업을 대기열로 되돌리고, 되돌린 개수를 돌려준다.
+    """'처리 중'에 너무 오래 머문 작업을 꺼내고, 꺼낸 개수(되돌림 + 격리)를 돌려준다.
 
-    worker가 처리 도중 죽으면 작업이 PROCESSING_KEY에 계속 남는다.
-    started_at이 now - visibility_timeout_ms 보다 오래된 작업은 죽은 worker의 것으로 보고:
-    - PROCESSING_KEY에서 지운다(r.lrem). 지운 결과가 1일 때만 다음으로 간다.
-    - 대기열에 넣고(r.lpush) status="queued"로 바꾼다.
-    구현하지 않으면 테스트는 '건너뜀'으로 표시되고, 실행 루프는 이 기능 없이 돈다.
+    worker가 처리 도중 죽으면 작업이 PROCESSING_KEY에 계속 남는다. started_at이
+    now - visibility_timeout_ms 보다 오래된 작업은 죽은 worker의 것으로 보고 복구 횟수
+    (recoveries)를 1 늘린다.
+    - 복구 횟수가 MAX_RECOVERIES 미만이면 대기열로 되돌리고 status="queued"
+    - MAX_RECOVERIES에 닿으면 worker를 계속 죽이는 '독이 든 작업'으로 보고 실패 보관함으로
+      격리하고 status="failed"
+    전부 Lua 스크립트 하나로 실행한다(RECOVER_ORPHANS_LUA).
     """
-    recovered = 0
-    for job_id in r.lrange(PROCESSING_KEY, 0, -1):
-        record = r.hmget(job_key(job_id), "started_at", "created_at")
-        # A job claimed but not yet marked running has no started_at; fall back to created_at.
-        since = record[0] or record[1]
-        if since is None or now - int(since) <= visibility_timeout_ms:
-            continue
-        # The timeout must exceed the longest real processing time, or live jobs are re-queued;
-        # results are cached by document hash, so a duplicate run does no harm.
-        if r.lrem(PROCESSING_KEY, 1, job_id) == 1:
-            pipe = r.pipeline(transaction=True)
-            pipe.hset(job_key(job_id), "status", "queued")
-            pipe.lpush(QUEUE_KEY, job_id)
-            pipe.execute()
-            recovered += 1
-    return recovered
+    # Atomic in one Lua script (D-035). A job claimed but not yet marked running has no started_at,
+    # so created_at is used. Each recovery increments `recoveries`; at MAX_RECOVERIES the job is a
+    # suspected poison message and goes to the dead letter queue instead of looping forever.
+    # The timeout must exceed the longest real processing time, or live jobs are re-queued;
+    # results are cached by document hash, so a duplicate run does no harm.
+    script = r.register_script(RECOVER_ORPHANS_LUA)
+    requeued, isolated = script(
+        keys=[PROCESSING_KEY, QUEUE_KEY, DEAD_KEY],
+        args=[now, visibility_timeout_ms, MAX_RECOVERIES, JOB_KEY_PREFIX],
+    )
+    if isolated:
+        logger.error("isolated %d suspected poison job(s) in the dead letter queue", isolated)
+    return int(requeued) + int(isolated)
 
 
 # ----------------------------------------------------------------------------
@@ -207,9 +201,9 @@ def run_forever(
             if orphan_supported and time.monotonic() - last_orphan_check >= orphan_check_every_s:
                 last_orphan_check = time.monotonic()
                 try:
-                    recovered = recover_orphans(r, now_ms())
-                    if recovered:
-                        logger.warning("recovered %d orphaned job(s)", recovered)
+                    handled = recover_orphans(r, now_ms())
+                    if handled:
+                        logger.warning("took %d orphaned job(s) out of processing (requeued or isolated)", handled)
                 except NotImplementedError:
                     orphan_supported = False
                     logger.info("recover_orphans not implemented; running without orphan recovery")

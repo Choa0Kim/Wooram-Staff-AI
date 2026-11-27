@@ -181,6 +181,7 @@ class DocumentJobStatus(BaseModel):
     customer_id: str
     status: DocumentJobState
     attempts: int = Field(ge=0)
+    recoveries: int = Field(default=0, ge=0)  # times recovered after a worker died while processing it
     created_at: int
     started_at: int | None = None
     finished_at: int | None = None

@@ -1,2 +1,4 @@
 # Test-only packages for the local virtualenv. Not installed in the ai image.
 fakeredis==2.41.0
+# Lets fakeredis run the queue's Lua scripts (EVAL/EVALSHA); real Redis runs Lua natively.
+lupa==2.8

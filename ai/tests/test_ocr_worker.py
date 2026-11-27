@@ -15,6 +15,7 @@ from app.ocr_queue import (
     DEAD_KEY,
     DELAYED_KEY,
     MAX_ATTEMPTS,
+    MAX_RECOVERIES,
     PROCESSING_KEY,
     QUEUE_KEY,
     enqueue_job,
@@ -225,6 +226,23 @@ class RecoverOrphansBonusTest(unittest.TestCase):
         self.assertEqual(r.lrange(QUEUE_KEY, 0, -1), ["job1"])
         self.assertEqual(r.lrange(PROCESSING_KEY, 0, -1), [])
         self.assertEqual(get_job(r, "job1")["status"], "queued")
+
+    def test_a_job_that_keeps_killing_workers_is_isolated_in_the_dead_letter_queue(self) -> None:
+        r = new_redis()
+        add_job(r, "poison")
+        outcomes = []
+        for _ in range(MAX_RECOVERIES):
+            r.lmove(QUEUE_KEY, PROCESSING_KEY, "RIGHT", "LEFT")  # a worker claims it ...
+            r.hset(job_key("poison"), mapping={"status": "running", "started_at": T0 - 61_000})  # ... and dies
+            ocr_worker.recover_orphans(r, T0, visibility_timeout_ms=60_000)
+            outcomes.append((get_job(r, "poison")["status"], r.llen(QUEUE_KEY)))
+        self.assertEqual(outcomes, [("queued", 1)] * (MAX_RECOVERIES - 1) + [("failed", 0)])
+        job = get_job(r, "poison")
+        self.assertEqual(job["recoveries"], MAX_RECOVERIES)
+        self.assertIn("poison", job["last_error"])
+        self.assertEqual(job["attempts"], 0)  # processing never failed; the worker died
+        self.assertEqual(r.lrange(DEAD_KEY, 0, -1), ["poison"])
+        self.assertEqual(r.llen(PROCESSING_KEY), 0)
 
     def test_a_recent_processing_job_is_left_alone(self) -> None:
         r = new_redis()

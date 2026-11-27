@@ -27,6 +27,7 @@ DELAYED_KEY = "ocr:delayed"
 DEAD_KEY = "ocr:dead"
 
 MAX_ATTEMPTS = 3  # total tries per job, including the first
+MAX_RECOVERIES = 2  # a job that kills a worker this many times is isolated as a poison message
 BACKOFF_BASE_MS = 1000  # retry waits: 1s after the 1st failure, 2s after the 2nd, ...
 # A job "processing" longer than this is treated as orphaned; must exceed the longest real job.
 VISIBILITY_TIMEOUT_MS = int(os.getenv("OCR_VISIBILITY_TIMEOUT_MS", "60000"))
@@ -48,8 +49,53 @@ JOB_FIELDS = (
 )
 
 
+JOB_KEY_PREFIX = "ocr:job:"
+
+# Lua scripts run inside Redis as one atomic step: no other command interleaves and a worker
+# crash cannot leave a job half-moved (D-035). Job hash keys are built from JOB_KEY_PREFIX inside
+# the script, which is fine for a single Redis node (not Redis Cluster).
+
+PROMOTE_DUE_RETRIES_LUA = """
+-- KEYS[1] delayed zset, KEYS[2] queue list; ARGV[1] now ms, ARGV[2] job key prefix
+local due = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+for _, id in ipairs(due) do
+  redis.call('ZREM', KEYS[1], id)
+  redis.call('HSET', ARGV[2] .. id, 'status', 'queued')
+  redis.call('LPUSH', KEYS[2], id)
+end
+return #due
+"""
+
+RECOVER_ORPHANS_LUA = """
+-- KEYS[1] processing, KEYS[2] queue, KEYS[3] dead
+-- ARGV[1] now ms, ARGV[2] visibility timeout ms, ARGV[3] max recoveries, ARGV[4] job key prefix
+local requeued, isolated = 0, 0
+for _, id in ipairs(redis.call('LRANGE', KEYS[1], 0, -1)) do
+  local key = ARGV[4] .. id
+  local since = redis.call('HGET', key, 'started_at')
+  if not since then since = redis.call('HGET', key, 'created_at') end
+  if since and (tonumber(ARGV[1]) - tonumber(since)) > tonumber(ARGV[2]) then
+    if redis.call('LREM', KEYS[1], 1, id) == 1 then
+      local n = redis.call('HINCRBY', key, 'recoveries', 1)
+      if n >= tonumber(ARGV[3]) then
+        redis.call('HSET', key, 'status', 'failed', 'finished_at', ARGV[1],
+          'last_error', 'worker exited ' .. n .. ' times while processing (suspected poison message)')
+        redis.call('LPUSH', KEYS[3], id)
+        isolated = isolated + 1
+      else
+        redis.call('HSET', key, 'status', 'queued')
+        redis.call('LPUSH', KEYS[2], id)
+        requeued = requeued + 1
+      end
+    end
+  end
+end
+return {requeued, isolated}
+"""
+
+
 def job_key(job_id: str) -> str:
-    return f"ocr:job:{job_id}"
+    return f"{JOB_KEY_PREFIX}{job_id}"
 
 
 def result_key(sha256: str) -> str:
@@ -93,7 +139,7 @@ def get_job(r, job_id: str) -> dict[str, Any] | None:
     if not raw:
         return None
     job: dict[str, Any] = dict(raw)
-    for name in ("attempts", "created_at", "started_at", "finished_at", "next_attempt_at"):
+    for name in ("attempts", "recoveries", "created_at", "started_at", "finished_at", "next_attempt_at"):
         if job.get(name) not in (None, ""):
             job[name] = int(job[name])
     if job.get("result"):

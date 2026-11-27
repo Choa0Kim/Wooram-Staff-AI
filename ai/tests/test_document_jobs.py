@@ -96,6 +96,13 @@ class DocumentUploadTest(unittest.TestCase):
         self.assertEqual(response.status_code, 413)
         self.assertEqual(response.json()["error_code"], "DOCUMENT_TOO_LARGE")
 
+    def test_an_oversized_request_is_rejected_from_its_header_before_the_body_is_read(self) -> None:
+        response = self.upload(b"%PDF-" + b"0" * (document_jobs.MAX_DOCUMENT_BYTES + 200_000))
+        self.assertEqual(response.status_code, 413)
+        self.assertEqual(response.json()["error_code"], "DOCUMENT_TOO_LARGE")
+        self.assertIn("본문을 받기 전에", response.json()["message"])  # rejected by the middleware
+        self.assertEqual(self.stored_files(), [])
+
     def test_unreadable_pdf_is_rejected(self) -> None:
         response = self.upload(b"%PDF-1.7 not really a pdf")
         self.assertEqual(response.status_code, 422)

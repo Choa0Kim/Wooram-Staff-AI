@@ -1,14 +1,17 @@
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi import File
 from fastapi import Query
+from fastapi import Request
 from fastapi import UploadFile
 from fastapi.responses import JSONResponse
 
 from .audit import build_demo_audit_trail
 from .contracts import AuditTrailResponse
+from .contracts import DocumentJobError
 from .contracts import DocumentExtractionResult
 from .contracts import HealthResponse
 from .contracts import PredictionResult
@@ -87,6 +90,25 @@ def get_prediction(customer_id: str) -> PredictionResult:
 )
 def get_latest_document_extraction(customer_id: str) -> DocumentExtractionResult:
     return build_demo_document_extraction(customer_id)
+
+
+_UPLOAD_PATH = re.compile(r"^/v1/customers/[^/]+/documents$")
+_MAX_UPLOAD_REQUEST_BYTES = MAX_DOCUMENT_BYTES + 64 * 1024  # file limit plus multipart overhead
+
+
+# 입구에서 막기: 업로드 요청의 Content-Length가 한도를 넘으면 본문을 받기 전에 거절한다(D-035).
+# 헤더가 없거나(분할 전송) 한도 안이면 업로드 처리 함수의 크기 확인으로 넘어간다.
+@app.middleware("http")
+async def reject_oversized_uploads(request: Request, call_next):
+    if request.method == "POST" and _UPLOAD_PATH.match(request.url.path):
+        length = request.headers.get("content-length", "")
+        if length.isdigit() and int(length) > _MAX_UPLOAD_REQUEST_BYTES:
+            error = DocumentJobError(
+                error_code="DOCUMENT_TOO_LARGE",
+                message=f"요청 크기가 한도({MAX_DOCUMENT_BYTES // (1024 * 1024)}MB)를 넘어 본문을 받기 전에 거절했습니다.",
+            )
+            return JSONResponse(status_code=413, content=error.model_dump(mode="json"))
+    return await call_next(request)
 
 
 def _respond(result: ApiResult) -> JSONResponse:
