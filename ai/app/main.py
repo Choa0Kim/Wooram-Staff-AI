@@ -2,7 +2,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi import File
 from fastapi import Query
+from fastapi import UploadFile
+from fastapi.responses import JSONResponse
 
 from .audit import build_demo_audit_trail
 from .contracts import AuditTrailResponse
@@ -16,6 +19,11 @@ from .contracts import ReviewActionStateResponse
 from .contracts import ReviewDraft
 from .credit_model import CreditModelError
 from .credit_model import get_credit_model
+from .document_jobs import MAX_DOCUMENT_BYTES
+from .document_jobs import ApiResult
+from .document_jobs import accept_upload
+from .document_jobs import job_status
+from .document_jobs import queue_stats
 from .documents import build_demo_document_extraction
 from .prediction import build_prediction
 from .rag import answer_rag_question
@@ -79,6 +87,31 @@ def get_prediction(customer_id: str) -> PredictionResult:
 )
 def get_latest_document_extraction(customer_id: str) -> DocumentExtractionResult:
     return build_demo_document_extraction(customer_id)
+
+
+def _respond(result: ApiResult) -> JSONResponse:
+    return JSONResponse(
+        status_code=result.status_code,
+        content=result.body.model_dump(mode="json"),
+        headers=result.headers,
+    )
+
+
+# 문서 업로드: 검사 → 케이스 전용 저장 → OCR 대기열 접수(202). 대기열이 가득 차면 429.
+@app.post("/v1/customers/{customer_id}/documents", status_code=202, tags=["documents"])
+def upload_document(customer_id: str, file: UploadFile = File(...)) -> JSONResponse:
+    data = file.file.read(MAX_DOCUMENT_BYTES + 1)
+    return _respond(accept_upload(customer_id, data))
+
+
+@app.get("/v1/documents/jobs/{job_id}", tags=["documents"])
+def get_document_job(job_id: str) -> JSONResponse:
+    return _respond(job_status(job_id))
+
+
+@app.get("/v1/documents/queue", tags=["documents"])
+def get_document_queue() -> JSONResponse:
+    return _respond(queue_stats())
 
 
 @app.get(

@@ -157,6 +157,61 @@ class DocumentExtractionResult(BaseModel):
         return self
 
 
+DocumentJobState = Literal["queued", "running", "succeeded", "retry_scheduled", "failed"]
+
+
+class DocumentUploadAccepted(BaseModel):
+    """202 response: the document is stored case-scoped and queued for OCR."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str
+    customer_id: str
+    status: Literal["queued"]
+    queue_position: int = Field(ge=1)
+    estimated_wait_seconds: int = Field(ge=0)
+    document_sha256: str
+    storage_policy: Literal["not_added_to_global_rag_corpus"] = "not_added_to_global_rag_corpus"
+
+
+class DocumentJobStatus(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str
+    customer_id: str
+    status: DocumentJobState
+    attempts: int = Field(ge=0)
+    created_at: int
+    started_at: int | None = None
+    finished_at: int | None = None
+    wait_ms: int | None = None
+    processing_ms: int | None = None
+    next_attempt_at: int | None = None
+    last_error: str | None = None
+    result: dict[str, Any] | None = None
+
+
+class DocumentQueueStats(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    queued: int
+    processing: int
+    retry_scheduled: int
+    dead: int
+    backlog: int
+    queue_max: int
+    estimated_job_ms: int
+    worker_count: int
+
+
+class DocumentJobError(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["failed"] = "failed"
+    error_code: str
+    message: str
+
+
 class ReviewDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
