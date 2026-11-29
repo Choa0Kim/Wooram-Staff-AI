@@ -1,11 +1,13 @@
-"""Tests for the stub processor's fault injection (stage 3-A hardening, D-035)."""
+"""Tests for the stub processor's fault injection (D-035) and processor selection (D-036)."""
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from pypdf import PdfWriter
 
-from app.ocr_processor import CRASH_EXIT_CODE, StubProcessor, pdf_title
+from app.ocr_processor import CRASH_EXIT_CODE, StubProcessor, pdf_title, processor_from_env
 
 
 class InjectedExit(Exception):
@@ -58,6 +60,23 @@ class StubCrashMarkerTest(unittest.TestCase):
         self.assertEqual(pdf_title(str(Path(self.folder.name) / "missing.pdf")), "")
         self.processor("POISON-DOC").run({"job_id": "j1", "document_path": "/no/such/file.pdf"})
         self.assertEqual(self.exits, [])
+
+
+class ProcessorSelectionTest(unittest.TestCase):
+    def test_tesseract_is_the_default(self) -> None:
+        with patch.dict(os.environ, {}, clear=False), patch("app.ocr_tesseract.TesseractProcessor") as engine:
+            os.environ.pop("OCR_PROCESSOR", None)
+            self.assertIs(processor_from_env(), engine.return_value)
+
+    def test_stub_can_be_chosen_for_queue_experiments(self) -> None:
+        with patch.dict(os.environ, {"OCR_PROCESSOR": "stub", "OCR_STUB_DELAY_MS": "5"}):
+            processor = processor_from_env()
+        self.assertIsInstance(processor, StubProcessor)
+        self.assertEqual(processor.delay_ms, 5)
+
+    def test_unknown_processor_is_rejected(self) -> None:
+        with patch.dict(os.environ, {"OCR_PROCESSOR": "magic"}), self.assertRaises(ValueError):
+            processor_from_env()
 
 
 if __name__ == "__main__":

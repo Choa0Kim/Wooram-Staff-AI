@@ -1,5 +1,6 @@
 # Lock file for the ai image: exact versions of every installed package.
-# Generated from pip freeze of the verified image (2026-11-25; queue deps added). Regenerate only
+# Generated from pip freeze of the verified image (2026-11-25; queue deps added; 2026-11-29 OCR deps
+# pypdfium2 and pytesseract added, D-036). Regenerate only
 # after a verified dependency change; scripts/check_dependency_lock.py compares an image to it.
 annotated-types==0.8.0
 anyio==4.16.0
@@ -49,6 +50,8 @@ protobuf==7.36.2
 pydantic==2.11.7
 pydantic_core==2.33.2
 pypdf==5.1.0
+pypdfium2==5.15.2
+pytesseract==0.3.13
 python-dotenv==1.2.4
 python-multipart==0.0.34
 PyYAML==6.0.4

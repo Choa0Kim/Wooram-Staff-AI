@@ -1,9 +1,13 @@
 """Document processors the OCR worker can run.
 
-Stage 3-A uses StubProcessor: it waits a fixed time and can fail on purpose, so the
-queue's behaviour (backlog, retries, dead letters, more workers, backpressure) can be
-measured before a real OCR engine exists. Stage 3-B swaps in the real OCR processor
-behind the same `run(job) -> dict` interface.
+OCR_PROCESSOR picks one (D-036):
+
+- tesseract (default)  real OCR, app/ocr_tesseract.py (stage 3-B)
+- stub                 waits a fixed time and can fail on purpose, so the queue's behaviour
+                       (backlog, retries, dead letters, more workers, backpressure) can be
+                       measured without OCR cost (stage 3-A experiments)
+
+Both follow the same `run(job) -> dict` interface.
 
 Fault injection: if OCR_STUB_CRASH_MARKER is set and a document's PDF title contains
 it, the stub ends the whole worker process at once, the way a real OCR engine can die
@@ -74,6 +78,13 @@ class StubProcessor:
 
 
 def processor_from_env() -> Processor:
+    kind = os.getenv("OCR_PROCESSOR", "tesseract").strip().lower()
+    if kind == "tesseract":
+        from .ocr_tesseract import TesseractProcessor
+
+        return TesseractProcessor()
+    if kind != "stub":
+        raise ValueError(f"OCR_PROCESSOR must be 'tesseract' or 'stub', not {kind!r}")
     seed = os.getenv("OCR_STUB_SEED")
     return StubProcessor(
         delay_ms=int(os.getenv("OCR_STUB_DELAY_MS", "1000")),
