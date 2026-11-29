@@ -10,7 +10,8 @@ visible in code:
 | ocr:delayed           | zset   | job ids waiting for a retry; score = epoch ms it may run again  |
 | ocr:dead              | list   | job ids that failed MAX_ATTEMPTS times (dead letter queue)      |
 | ocr:job:{id}          | hash   | the job record, fields listed in JOB_FIELDS                     |
-| ocr:result:{sha256}   | string | JSON result for a document content hash (idempotency)           |
+| ocr:result:{engine}:{sha256} | string | JSON result per engine version and content hash (idempotency, D-036) |
+| ocr:customer:{id}:succeeded | zset | succeeded job ids of one customer; score = created_at (D-036) |
 
 Times are integer epoch milliseconds so tests can pass a fixed clock.
 """
@@ -98,8 +99,23 @@ def job_key(job_id: str) -> str:
     return f"{JOB_KEY_PREFIX}{job_id}"
 
 
-def result_key(sha256: str) -> str:
-    return f"ocr:result:{sha256}"
+def result_key(sha256: str, engine: str) -> str:
+    """Cached result of one document content read by one engine version (D-036).
+
+    The engine is part of the key so a result from an older engine (or the stub) is never served
+    after the engine changes; switching versions simply misses the cache and processes again.
+    """
+    return f"ocr:result:{engine}:{sha256}"
+
+
+def engine_tag(processor) -> str:
+    """The processor's version string if it has one, else its name."""
+    return str(getattr(processor, "version", None) or processor.name)
+
+
+def customer_documents_key(customer_id: str) -> str:
+    """Succeeded jobs of one customer, scored by upload time, so the latest upload wins (D-036)."""
+    return f"ocr:customer:{customer_id}:succeeded"
 
 
 def now_ms() -> int:

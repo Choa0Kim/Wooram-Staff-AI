@@ -18,6 +18,7 @@ from app.ocr_queue import (
     MAX_RECOVERIES,
     PROCESSING_KEY,
     QUEUE_KEY,
+    customer_documents_key,
     enqueue_job,
     get_job,
     job_key,
@@ -126,7 +127,7 @@ class ProcessOneTest(unittest.TestCase):
         self.assertEqual(job["started_at"], T0 + 250)
         self.assertEqual(job["finished_at"], T0 + 250)
         self.assertEqual(job["result"], {"engine": "recording", "job_id": "job1"})
-        self.assertEqual(json.loads(r.get(result_key(SHA_A))), {"engine": "recording", "job_id": "job1"})
+        self.assertEqual(json.loads(r.get(result_key(SHA_A, "recording"))), {"engine": "recording", "job_id": "job1"})
         self.assertEqual(processor.calls, ["job1"])
         self.assertEqual(r.lrange(PROCESSING_KEY, 0, -1), [])
         self.assertEqual(r.lrange(QUEUE_KEY, 0, -1), [])
@@ -142,6 +143,34 @@ class ProcessOneTest(unittest.TestCase):
         self.assertEqual(processor.calls, ["job1", "job3"])
         self.assertEqual(get_job(r, "job2")["status"], "succeeded")
         self.assertEqual(get_job(r, "job2")["result"], get_job(r, "job1")["result"])
+
+    def test_a_result_cached_by_another_engine_version_is_not_reused(self) -> None:
+        r = new_redis()
+        add_job(r, "job1", sha256=SHA_A)
+        old = RecordingProcessor()
+        old.version = "engine-v1"
+        ocr_worker.process_one(r, old, timeout_s=0.1)
+        add_job(r, "job2", sha256=SHA_A)  # the same file after the engine changed
+        new = RecordingProcessor()
+        new.version = "engine-v2"
+        ocr_worker.process_one(r, new, timeout_s=0.1)
+        self.assertEqual(new.calls, ["job2"])  # processed again, not served the v1 result
+        self.assertEqual(get_job(r, "job2")["result"], {"engine": "recording", "job_id": "job2"})
+
+    def test_success_is_listed_under_the_customer_by_upload_time(self) -> None:
+        r = new_redis()
+        add_job(r, "job1", now=T0 + 10)
+        add_job(r, "job2", sha256=SHA_B, now=T0 + 20)
+        for _ in range(2):
+            ocr_worker.process_one(r, RecordingProcessor(), timeout_s=0.1)
+        self.assertEqual(r.zrange(customer_documents_key("C001"), 0, -1, withscores=True),
+                         [("job1", T0 + 10), ("job2", T0 + 20)])
+
+    def test_a_failed_job_is_not_listed_under_the_customer(self) -> None:
+        r = new_redis()
+        add_job(r, "job1")
+        ocr_worker.process_one(r, AlwaysFailingProcessor(), timeout_s=0.1, clock=Clock(T0))
+        self.assertEqual(r.zcard(customer_documents_key("C001")), 0)
 
     def test_a_failure_is_handed_to_handle_failure(self) -> None:
         r = new_redis()

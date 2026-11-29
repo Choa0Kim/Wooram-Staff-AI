@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from .contracts import AuditEvent, ReviewActionOption, ReviewActionStateResponse
-from .documents import build_demo_document_extraction
+from .documents import latest_document_extraction
 
 
 @dataclass
@@ -77,10 +77,16 @@ def review_action_audit_events(customer_id: str) -> list[AuditEvent]:
 
 
 def available_actions_for(customer_id: str) -> list[ReviewActionOption]:
-    document = build_demo_document_extraction(customer_id)
-    has_document_issue = any(
-        comparison.status in {"missing", "mismatch", "low_confidence", "requires_review"}
-        for comparison in document.comparisons
+    document = latest_document_extraction(customer_id)
+    # Fail closed (D-036): no readable document, or a document that tries to steer the review,
+    # is a document issue. Without this, an empty comparison list would enable acceptance.
+    has_document_issue = (
+        document.status != "success"
+        or bool(document.prompt_injection_risk)
+        or any(
+            comparison.status in {"missing", "mismatch", "low_confidence", "requires_review"}
+            for comparison in document.comparisons
+        )
     )
 
     return [

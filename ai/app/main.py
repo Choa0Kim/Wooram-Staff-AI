@@ -27,7 +27,7 @@ from .document_jobs import ApiResult
 from .document_jobs import accept_upload
 from .document_jobs import job_status
 from .document_jobs import queue_stats
-from .documents import build_demo_document_extraction
+from .documents import latest_document_extraction
 from .prediction import build_prediction
 from .rag import answer_rag_question
 from .rag import load_rag_trace
@@ -89,7 +89,7 @@ def get_prediction(customer_id: str) -> PredictionResult:
     tags=["documents"],
 )
 def get_latest_document_extraction(customer_id: str) -> DocumentExtractionResult:
-    return build_demo_document_extraction(customer_id)
+    return latest_document_extraction(customer_id)
 
 
 _UPLOAD_PATH = re.compile(r"^/v1/customers/[^/]+/documents$")

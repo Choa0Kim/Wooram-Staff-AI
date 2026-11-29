@@ -1,8 +1,34 @@
+"""Document extraction for a customer: the latest real OCR result, compared with system values (D-036).
+
+The OCR worker stores what the document says (fields, boxes, confidences, prompt-injection
+signals), cached by document content hash. The comparison with this customer's system values is
+made here, when the result is read, so the same PDF uploaded for another customer is compared
+with that customer's values.
+
+Failures are explicit and never filled with other data (fail closed):
+
+- INVALID_CUSTOMER_ID         blank id
+- CUSTOMER_NOT_FOUND          no system values for the id
+- DOCUMENT_NOT_FOUND          no succeeded OCR job for the customer
+- DOCUMENT_NOT_EXTRACTED      the latest job has no fields (e.g. the stub processor ran)
+- DOCUMENT_STORE_UNAVAILABLE  Redis could not be read
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from redis.exceptions import RedisError
+
 from .contracts import DocumentComparison
 from .contracts import DocumentExtractionResult
 from .contracts import DocumentField
+from .ocr_queue import customer_documents_key
+from .ocr_queue import get_job
+from .ocr_queue import get_redis
 
-
+# System-of-record values for the synthetic customers. Must equal the expected_value column of
+# _workspace/wooram-staff-ai/05_extraction-eval.tsv; tests/test_documents.py checks this against
+# data/synthetic/loan-applications/ground_truth.json, which is generated from that table.
 SYSTEM_VALUES = {
     "C001": {
         "customer_id": "C001",
@@ -24,76 +50,55 @@ SYSTEM_VALUES = {
     },
 }
 
+NO_EXTRACTION_VERSION = "none"
+FIELD_KEYS = ("name", "display_name", "value", "confidence", "page", "evidence_text", "bbox")
 
-def build_demo_document_extraction(customer_id: str) -> DocumentExtractionResult:
+
+def _failed(error_code: str, version: str = NO_EXTRACTION_VERSION) -> DocumentExtractionResult:
+    return DocumentExtractionResult(status="failed", extraction_model_version=version, error_code=error_code)
+
+
+def latest_document_extraction(customer_id: str, r=None) -> DocumentExtractionResult:
     normalized_customer_id = customer_id.strip().upper()
     if not normalized_customer_id:
-        return DocumentExtractionResult(
-            status="failed",
-            extraction_model_version="doc-extract-demo-v1",
-            error_code="INVALID_CUSTOMER_ID",
-        )
+        return _failed("INVALID_CUSTOMER_ID")
+    system_values = SYSTEM_VALUES.get(normalized_customer_id)
+    if system_values is None:
+        return _failed("CUSTOMER_NOT_FOUND")
 
-    fields_by_customer = {
-        "C001": [
-            _field("customer_id", "고객번호", "C001", 0.98, "고객번호: C001", (92, 132, 232, 164)),
-            _field("annual_income", "연소득", 42000000, 0.93, "연소득: 42,000,000원", (92, 246, 380, 282)),
-            _field("requested_amount", "희망 대출금", 18000000, 0.91, "희망 대출금: 18,000,000원", (92, 314, 448, 350)),
-            _field("loan_purpose", "대출 목적", "생활 안정 자금", 0.88, "대출 목적: 생활 안정 자금", (92, 386, 430, 422)),
-        ],
-        "C002": [
-            _field("customer_id", "고객번호", "C002", 0.97, "고객번호: C002", (92, 132, 232, 164)),
-            _field("annual_income", "연소득", None, 0.31, "연소득 항목이 비어 있음", None),
-            _field("requested_amount", "희망 대출금", 30000000, 0.89, "희망 대출금: 30,000,000원", (92, 314, 448, 350)),
-            _field("loan_purpose", "대출 목적", "사업 운영 자금", 0.86, "대출 목적: 사업 운영 자금", (92, 386, 430, 422)),
-        ],
-        "C003": [
-            _field("customer_id", "고객번호", "C003", 0.98, "고객번호: C003", (92, 132, 232, 164)),
-            _field("annual_income", "연소득", 51000000, 0.94, "연소득: 51,000,000원", (92, 246, 380, 282)),
-            _field("requested_amount", "희망 대출금", 12000000, 0.92, "희망 대출금: 12,000,000원", (92, 314, 448, 350)),
-            _field("loan_purpose", "대출 목적", "의료비", 0.84, "대출 목적: 의료비", (92, 386, 308, 422)),
-        ],
-    }
+    try:
+        r = r or get_redis()
+        latest = r.zrevrange(customer_documents_key(normalized_customer_id), 0, 0)
+        job = get_job(r, latest[0]) if latest else None
+    except RedisError:
+        return _failed("DOCUMENT_STORE_UNAVAILABLE")
+    if job is None:
+        return _failed("DOCUMENT_NOT_FOUND")
 
-    fields = fields_by_customer.get(normalized_customer_id, fields_by_customer["C001"])
-    system_values = SYSTEM_VALUES.get(normalized_customer_id, SYSTEM_VALUES["C001"])
+    result = job.get("result") or {}
+    version = str(result.get("extraction_model_version") or result.get("engine") or NO_EXTRACTION_VERSION)
+    if not result.get("fields"):
+        return _failed("DOCUMENT_NOT_EXTRACTED", version)
+
+    fields = [DocumentField(**{key: field.get(key) for key in FIELD_KEYS}) for field in result["fields"]]
+    injection = bool(result.get("prompt_injection_risk"))
+    security_flags = ["case_scoped_processing", "not_indexed_for_rag", f"ocr_engine:{result.get('engine', 'unknown')}"]
+    if injection:
+        security_flags.append("prompt_injection_detected")
 
     return DocumentExtractionResult(
         status="success",
-        document_id=f"DOC-{normalized_customer_id}-001",
+        document_id=f"DOC-{normalized_customer_id}-{job['job_id'][:8]}",
         document_type="synthetic_loan_application",
-        document_name=f"loan_application_{normalized_customer_id}.pdf",
+        document_name=Path(job.get("document_path") or f"{job['job_id']}.pdf").name,
         customer_id=normalized_customer_id,
-        extraction_model_version="doc-extract-demo-v1",
+        extraction_model_version=version,
         source_scope="case_scoped_customer_document",
         storage_policy="not_added_to_global_rag_corpus",
-        prompt_injection_risk=False,
+        prompt_injection_risk=injection,
         fields=fields,
         comparisons=[_compare(field, system_values[field.name]) for field in fields],
-        security_flags=[
-            "synthetic_document_only",
-            "case_scoped_processing",
-            "not_indexed_for_rag",
-        ],
-    )
-
-
-def _field(
-    name: str,
-    display_name: str,
-    value: str | int | None,
-    confidence: float,
-    evidence_text: str,
-    bbox: tuple[int, int, int, int] | None,
-) -> DocumentField:
-    return DocumentField(
-        name=name,
-        display_name=display_name,
-        value=value,
-        confidence=confidence,
-        page=1,
-        evidence_text=evidence_text,
-        bbox=bbox,
+        security_flags=security_flags,
     )
 
 

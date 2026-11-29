@@ -1,5 +1,5 @@
 from .contracts import AuditEvent, AuditTrailResponse
-from .documents import build_demo_document_extraction
+from .documents import latest_document_extraction
 from .prediction import build_prediction
 from .rag import load_rag_trace
 from .review_actions import review_action_audit_events
@@ -10,7 +10,7 @@ DEMO_RAG_TRACE_ID = "rag-trace-supported-dsr-formula"
 
 def build_demo_audit_trail(customer_id: str) -> AuditTrailResponse:
     prediction = build_prediction(customer_id)
-    document = build_demo_document_extraction(customer_id)
+    document = latest_document_extraction(customer_id)
     rag_trace = load_rag_trace(DEMO_RAG_TRACE_ID)
 
     grade = prediction.credit_grade or "unknown"
@@ -37,7 +37,13 @@ def build_demo_audit_trail(customer_id: str) -> AuditTrailResponse:
             occurred_at="2026-08-20T09:01:00Z",
             summary="직원이 케이스 범위 고객문서의 추출값, bbox, 문서-시스템 비교 결과를 조회했다.",
             evidence_refs=[document.document_id or f"document:{customer_id}"],
-            metadata={"missing_count": missing_count, "conflict_count": conflict_count},
+            metadata={
+                "missing_count": missing_count,
+                "conflict_count": conflict_count,
+                "document_status": document.status,
+                "document_error_code": document.error_code or "",
+                "prompt_injection_risk": bool(document.prompt_injection_risk),
+            },
         ),
         AuditEvent(
             event_id=f"audit-{customer_id}-003",

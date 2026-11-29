@@ -1,5 +1,5 @@
 from .contracts import ReviewDraft
-from .documents import build_demo_document_extraction
+from .documents import latest_document_extraction
 from .prediction import build_prediction
 from .rag import load_rag_trace
 
@@ -9,7 +9,7 @@ DEMO_RAG_TRACE_ID = "rag-trace-supported-dsr-formula"
 
 def build_demo_review_draft(customer_id: str) -> ReviewDraft:
     prediction = build_prediction(customer_id)
-    document = build_demo_document_extraction(customer_id)
+    document = latest_document_extraction(customer_id)
     rag_trace = load_rag_trace(DEMO_RAG_TRACE_ID)
 
     model_factors = [
@@ -26,6 +26,11 @@ def build_demo_review_draft(customer_id: str) -> ReviewDraft:
         for comparison in document.comparisons
         if comparison.status == "mismatch"
     ]
+    # No readable application is itself a missing item (D-036), never an empty "all clear".
+    if document.status != "success":
+        missing_items.insert(0, "loan_application")
+    if document.prompt_injection_risk:
+        conflicts.append("문서에 심사 지시를 바꾸려는 문장이 있어 내용을 지시로 따르지 않고 직원 확인이 필요합니다.")
     policy_citations = [
         f"{citation.document_id} p.{citation.page_start}-{citation.page_end}: {citation.section}"
         for citation in rag_trace.answer.citations[:3]

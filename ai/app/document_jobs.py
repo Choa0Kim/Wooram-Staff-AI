@@ -57,7 +57,9 @@ class ApiResult:
 
 
 def estimated_job_ms() -> int:
-    return max(1, int(os.getenv("OCR_ESTIMATED_JOB_MS", "1000")))
+    # 500 ms: measured Tesseract p95 (482 ms over 25 jobs) rounded up (D-036). It was 1000 ms,
+    # the stub processor's fixed delay, until real OCR was measured.
+    return max(1, int(os.getenv("OCR_ESTIMATED_JOB_MS", "500")))
 
 
 def worker_count() -> int:

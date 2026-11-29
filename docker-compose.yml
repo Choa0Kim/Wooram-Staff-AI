@@ -22,8 +22,9 @@ services:
       REDIS_URL: redis://redis:6379/0
       CASE_DOCUMENT_DIR: /data/case-documents
       # Queue cap = 60 s wait target / estimated job ms x workers (D-034); keep in step with ocr-worker.
+      # 500 ms = measured Tesseract p95 of 482 ms over 25 jobs, rounded up (D-036, 05_ocr-eval-report.json).
       # Override from the shell for experiments, e.g. $env:OCR_QUEUE_MAX='10'.
-      OCR_ESTIMATED_JOB_MS: ${OCR_ESTIMATED_JOB_MS:-1000}
+      OCR_ESTIMATED_JOB_MS: ${OCR_ESTIMATED_JOB_MS:-500}
       OCR_WORKER_COUNT: ${OCR_WORKER_COUNT:-1}
       OCR_QUEUE_MAX: ${OCR_QUEUE_MAX:-}
     volumes:
@@ -52,6 +53,8 @@ services:
     environment:
       REDIS_URL: redis://redis:6379/0
       CASE_DOCUMENT_DIR: /data/case-documents
+      # tesseract = real OCR (D-036); stub = fixed delay for queue experiments ($env:OCR_PROCESSOR='stub').
+      OCR_PROCESSOR: ${OCR_PROCESSOR:-tesseract}
       OCR_STUB_DELAY_MS: ${OCR_STUB_DELAY_MS:-1000}
       OCR_STUB_FAIL_RATE: ${OCR_STUB_FAIL_RATE:-0}
       OCR_STUB_SEED: ${OCR_STUB_SEED:-}

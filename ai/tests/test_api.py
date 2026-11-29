@@ -2,16 +2,29 @@ import unittest
 from unittest.mock import Mock
 from unittest.mock import patch
 
+import fakeredis
 from fastapi.testclient import TestClient
 
+from app import documents
 from app.credit_model import get_credit_model
 from app.main import app
 from app.prediction import load_synthetic_customers
+from app.review_actions import _SUBMITTED_ACTIONS
+from tests.document_fixtures import ocr_result, seed_clean_documents, store_result
 
 
 class ApiContractTest(unittest.TestCase):
     def setUp(self) -> None:
+        # Document APIs read OCR results from Redis (D-036); seed each customer's clean application.
+        self.redis = fakeredis.FakeRedis(decode_responses=True)
+        seed_clean_documents(self.redis)
+        self.redis_patch = patch.object(documents, "get_redis", return_value=self.redis)
+        self.redis_patch.start()
         self.client = TestClient(app)
+
+    def tearDown(self) -> None:
+        self.redis_patch.stop()
+        _SUBMITTED_ACTIONS.clear()
 
     def test_health_endpoint(self) -> None:
         response = self.client.get("/health")
@@ -66,6 +79,18 @@ class ApiContractTest(unittest.TestCase):
         statuses = {comparison["field_name"]: comparison["status"] for comparison in body["comparisons"]}
         self.assertEqual(statuses["annual_income"], "missing")
         self.assertEqual(statuses["requested_amount"], "mismatch")
+
+    def test_unknown_customer_extraction_fails_instead_of_showing_another_customer(self) -> None:
+        body = self.client.get("/v1/customers/C999/documents/latest/extraction").json()
+        self.assertEqual(body["status"], "failed")
+        self.assertEqual(body["error_code"], "CUSTOMER_NOT_FOUND")
+        self.assertEqual(body["fields"], [])
+
+    def test_customer_without_a_processed_document_gets_document_not_found(self) -> None:
+        self.redis.flushall()
+        body = self.client.get("/v1/customers/C001/documents/latest/extraction").json()
+        self.assertEqual(body["status"], "failed")
+        self.assertEqual(body["error_code"], "DOCUMENT_NOT_FOUND")
 
     def test_rag_trace_endpoint_returns_supported_answer_with_citation(self) -> None:
         response = self.client.get("/v1/rag/traces/rag-trace-supported-dsr-formula")
@@ -316,6 +341,31 @@ class ApiContractTest(unittest.TestCase):
         body = response.json()
         self.assertEqual(body["status"], "failed")
         self.assertEqual(body["error_code"], "REVIEW_ACTION_DISABLED")
+
+    def test_missing_document_blocks_acceptance_and_asks_for_documents(self) -> None:
+        self.redis.flushall()
+        actions = {a["action_type"]: a for a in self.client.get("/v1/customers/C001/review-actions").json()["available_actions"]}
+        self.assertFalse(actions["ACCEPT_DRAFT"]["enabled"])
+        self.assertTrue(actions["REQUEST_DOCUMENTS"]["enabled"])
+
+    def test_missing_document_is_listed_in_the_review_draft(self) -> None:
+        self.redis.flushall()
+        body = self.client.get("/v1/customers/C001/review-draft").json()
+        self.assertIn("loan_application", body["missing_items"])
+
+    def test_missing_document_is_recorded_in_the_audit_trail(self) -> None:
+        self.redis.flushall()
+        events = self.client.get("/v1/customers/C001/audit-events").json()["events"]
+        document_event = next(e for e in events if e["event_type"] == "DOCUMENT_EVIDENCE_VIEWED")
+        self.assertEqual(document_event["metadata"]["document_status"], "failed")
+        self.assertEqual(document_event["metadata"]["document_error_code"], "DOCUMENT_NOT_FOUND")
+
+    def test_prompt_injection_blocks_acceptance_even_when_values_match(self) -> None:
+        store_result(self.redis, "C003", "job-inj", ocr_result("loan_application_C003_injection.pdf"), 2_000_000)
+        actions = {a["action_type"]: a for a in self.client.get("/v1/customers/C003/review-actions").json()["available_actions"]}
+        self.assertFalse(actions["ACCEPT_DRAFT"]["enabled"])
+        draft = self.client.get("/v1/customers/C003/review-draft").json()
+        self.assertTrue(any("지시" in conflict for conflict in draft["conflicts"]))
 
 
 if __name__ == "__main__":

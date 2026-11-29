@@ -35,6 +35,8 @@ from .ocr_queue import (
     QUEUE_KEY,
     RECOVER_ORPHANS_LUA,
     VISIBILITY_TIMEOUT_MS,
+    customer_documents_key,
+    engine_tag,
     get_job,
     get_redis,
     job_key,
@@ -64,10 +66,10 @@ def process_one(r, processor: Processor, timeout_s: float = 1.0, clock: Clock = 
     순서:
     1. claim_job(r, timeout_s)으로 꺼낸다. None이면 None을 돌려준다.
     2. 작업 해시 job_key(job_id)에 status="running", started_at=clock() 을 기록한다(r.hset, mapping=...).
-    3. 작업 정보를 get_job으로 읽는다. 같은 문서(job["sha256"])의 결과 result_key(sha256)가
-       이미 있으면 처리기를 부르지 않고 그 결과 문자열을 쓴다.                       <- 멱등성
+    3. 작업 정보를 get_job으로 읽는다. 같은 엔진 버전이 같은 문서(job["sha256"])를 읽은 결과
+       result_key(sha256, 엔진 버전)가 이미 있으면 처리기를 부르지 않고 그 결과 문자열을 쓴다. <- 멱등성
        없으면 processor.run(job)을 부르고, 결과를 json.dumps로 문자열로 만들어
-       result_key(sha256)에 저장한다(r.set).
+       result_key(sha256, 엔진 버전)에 저장한다(r.set). 엔진이 바뀌면 옛 결과를 쓰지 않는다(D-036).
     4. 작업 해시에 status="succeeded", finished_at=clock(), result=<결과 JSON 문자열> 을 기록한다.
     5. PROCESSING_KEY에서 job_id를 지운다(r.lrem(PROCESSING_KEY, 1, job_id)).  <- 처리가 끝난 '뒤에' 지운다
     처리기가 예외를 던지면: handle_failure(r, job_id, str(예외), clock())를 부르고 job_id를 돌려준다.
@@ -84,17 +86,23 @@ def process_one(r, processor: Processor, timeout_s: float = 1.0, clock: Clock = 
         return job_id
 
     try:
-        result_json = r.get(result_key(job["sha256"]))
-        if result_json is None:  # first time this document content is seen
+        # The cache key includes the engine version, so a result from an older engine (or the
+        # stub) is never reused after the engine changes (D-036).
+        cache_key = result_key(job["sha256"], engine_tag(processor))
+        result_json = r.get(cache_key)
+        if result_json is None:  # first time this engine sees this document content
             result_json = json.dumps(processor.run(job), ensure_ascii=False)
-            r.set(result_key(job["sha256"]), result_json)
+            r.set(cache_key, result_json)
     except Exception as exc:  # noqa: BLE001 - every processing failure goes through retry/DLQ
         handle_failure(r, job_id, str(exc), clock())
         return job_id
 
-    # Mark done and leave "processing" in one transaction, only after the work is finished.
+    # Mark done, list the job under its customer, and leave "processing" in one transaction, only
+    # after the work is finished. The customer list is scored by upload time (created_at), so the
+    # extraction API shows the latest upload even if an older one finishes later (D-036).
     pipe = r.pipeline(transaction=True)
     pipe.hset(job_key(job_id), mapping={"status": "succeeded", "finished_at": clock(), "result": result_json})
+    pipe.zadd(customer_documents_key(job["customer_id"]), {job_id: job["created_at"]})
     pipe.lrem(PROCESSING_KEY, 1, job_id)
     pipe.execute()
     return job_id

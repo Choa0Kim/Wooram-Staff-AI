@@ -1,10 +1,12 @@
 import unittest
 
+import fakeredis
 from pydantic import ValidationError
 
 from app.contracts import DocumentExtractionResult, DocumentField, PredictionResult, ReviewDraft, ShapFactor
-from app.documents import build_demo_document_extraction
+from app.documents import latest_document_extraction
 from app.prediction import build_prediction, load_synthetic_customers
+from tests.document_fixtures import seed_clean_documents
 
 
 PROBABILITIES = {
@@ -102,7 +104,9 @@ class DocumentContractTest(unittest.TestCase):
             )
 
     def test_successful_document_extraction_requires_four_fields(self) -> None:
-        result = build_demo_document_extraction("C002")
+        redis = fakeredis.FakeRedis(decode_responses=True)
+        seed_clean_documents(redis)
+        result = latest_document_extraction("C002", r=redis)
         self.assertEqual(result.status, "success")
         self.assertEqual(len(result.fields), 4)
         self.assertEqual(len(result.comparisons), 4)
