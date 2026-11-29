@@ -52,6 +52,16 @@ SYSTEM_VALUES = {
 
 NO_EXTRACTION_VERSION = "none"
 FIELD_KEYS = ("name", "display_name", "value", "confidence", "page", "evidence_text", "bbox")
+# Restated in _workspace/wooram-staff-ai/04_document-schema.json "extraction_source";
+# tests/test_documents.py fails if the two diverge.
+EXTRACTION_ERROR_CODES = (
+    "INVALID_CUSTOMER_ID",
+    "CUSTOMER_NOT_FOUND",
+    "DOCUMENT_NOT_FOUND",
+    "DOCUMENT_NOT_EXTRACTED",
+    "DOCUMENT_STORE_UNAVAILABLE",
+)
+LOW_CONFIDENCE_THRESHOLD = 0.6
 
 
 def _failed(error_code: str, version: str = NO_EXTRACTION_VERSION) -> DocumentExtractionResult:
@@ -111,7 +121,7 @@ def _compare(field: DocumentField, system_value: str | int | float | None) -> Do
             status="missing",
             message=f"{field.display_name} 값이 문서에서 추출되지 않았습니다.",
         )
-    if field.confidence < 0.6:
+    if field.confidence < LOW_CONFIDENCE_THRESHOLD:
         return DocumentComparison(
             field_name=field.name,
             document_value=field.value,

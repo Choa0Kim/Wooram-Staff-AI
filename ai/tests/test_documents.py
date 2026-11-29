@@ -1,12 +1,18 @@
 """Tests for the extraction API reading real OCR results (stage 3-B, D-036)."""
+import json
+import os
 import unittest
-from unittest.mock import Mock
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 import fakeredis
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.documents import SYSTEM_VALUES, latest_document_extraction
+from app import document_jobs
+from app.documents import EXTRACTION_ERROR_CODES, LOW_CONFIDENCE_THRESHOLD, SYSTEM_VALUES, latest_document_extraction
 from tests.document_fixtures import ground_truth, ocr_result, store_result
+
+DOCUMENT_SCHEMA = Path(__file__).resolve().parents[2].parent / "_workspace" / "wooram-staff-ai" / "04_document-schema.json"
 
 
 def statuses(result) -> dict[str, str]:
@@ -83,6 +89,17 @@ class SystemValuesAgreementTest(unittest.TestCase):
         for customer_id, values in expected.items():
             with self.subTest(customer_id=customer_id):
                 self.assertEqual(SYSTEM_VALUES[customer_id], values)
+
+
+class WorkspaceSchemaTest(unittest.TestCase):
+    @unittest.skipUnless(DOCUMENT_SCHEMA.exists(), "workspace document schema is outside this repository")
+    def test_extraction_section_matches_the_code(self) -> None:
+        section = json.loads(DOCUMENT_SCHEMA.read_text(encoding="utf-8")).get("extraction_source", {})
+        self.assertEqual(tuple(section.get("error_codes", [])), EXTRACTION_ERROR_CODES)
+        self.assertEqual(section.get("low_confidence_threshold"), LOW_CONFIDENCE_THRESHOLD)
+        with patch.dict(os.environ, {}):
+            os.environ.pop("OCR_ESTIMATED_JOB_MS", None)
+            self.assertEqual(section.get("estimated_job_ms_default"), document_jobs.estimated_job_ms())
 
 
 if __name__ == "__main__":
